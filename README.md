@@ -32,6 +32,16 @@ Folders are branches, files are leaves. See the shape of your whole drive, then 
 
 <br />
 
+## 🎬 Demo
+
+<div align="center">
+
+<a href="docs/images/demo.mp4"><img src="docs/images/demo.gif" alt="Demo: zooming and panning the radial tree, walking it with the keyboard, the list view, search, filters and settings" width="920" /></a>
+
+<sub>Zoom and pan, keyboard navigation, list view, search, filters and settings. [Watch the MP4](docs/images/demo.mp4).</sub>
+
+</div>
+
 ## ✨ Highlights
 
 <table>
