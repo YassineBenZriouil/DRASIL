@@ -20,7 +20,7 @@ if (!(files > 0) || !(per > 0)) {
 }
 
 // Refuse to write into a folder that already has something in it.
-const existing = await readdir(root).catch(() => []);
+const existing = await readdir(root).catch((): string[] => []);
 if (existing.length) {
     console.error(`${root} is not empty. Choose a new or empty folder.`);
     process.exit(1);

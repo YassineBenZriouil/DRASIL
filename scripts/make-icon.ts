@@ -1,5 +1,5 @@
 // Draws the app icon (a small radial world tree) and writes build/icon.png, 1024×1024.
-// electron-builder turns it into .ico / .icns / Linux icons. Run: node scripts/make-icon.mjs
+// electron-builder turns it into .ico / .icns / Linux icons. Run: npm run icon
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -7,20 +7,30 @@ const N = 1024;
 const C = N / 2;
 const img = new Float32Array(N * N * 4); // premultiplied RGBA, 0..1
 
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+type RGB = [number, number, number];
+
+const hex = (h: string): RGB =>
+    [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
 
 // Paint `color` with coverage `a` (0..1) over the pixel.
-function blend(i, color, a) {
+function blend(i: number, color: RGB, a: number): void {
     if (a <= 0) return;
     const o = i * 4;
     for (let k = 0; k < 3; k++)
-        img[o + k] = img[o + k] * (1 - a) + color[k] * a;
-    img[o + 3] = img[o + 3] * (1 - a) + a;
+        img[o + k] = img[o + k]! * (1 - a) + color[k]! * a;
+    img[o + 3] = img[o + 3]! * (1 - a) + a;
 }
 
-const smooth = (d) => Math.min(Math.max(0.5 - d, 0), 1); // 1px anti-aliased edge
+const smooth = (d: number): number => Math.min(Math.max(0.5 - d, 0), 1); // 1px anti-aliased edge
 
-function segDist(px, py, ax, ay, bx, by) {
+function segDist(
+    px: number,
+    py: number,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number
+): number {
     const dx = bx - ax;
     const dy = by - ay;
     const t = Math.max(
@@ -42,8 +52,10 @@ const leafColors = [
 ].map(hex);
 
 // The tree: 7 main branches, each splitting into two leaves.
-const lines = [];
-const dots = [];
+// [x1, y1, x2, y2, width]
+const lines: [number, number, number, number, number][] = [];
+// [x, y, radius, color]
+const dots: [number, number, number, RGB][] = [];
 for (let i = 0; i < 7; i++) {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / 7;
     const x1 = C + Math.cos(a) * 230;
@@ -54,7 +66,7 @@ for (let i = 0; i < 7; i++) {
         const x2 = C + Math.cos(a + s) * 375;
         const y2 = C + Math.sin(a + s) * 375;
         lines.push([x1, y1, x2, y2, 7]);
-        dots.push([x2, y2, 22, leafColors[i]]);
+        dots.push([x2, y2, 22, leafColors[i]!]);
     }
 }
 dots.push([C, C, 70, accent]);
@@ -76,7 +88,7 @@ for (let y = 0; y < N; y++) {
         const t = Math.min(Math.hypot(px - C, py - C) / R, 1);
         blend(
             i,
-            bgCenter.map((c, k) => c * (1 - t) + bgEdge[k] * t),
+            bgCenter.map((c, k) => c * (1 - t) + bgEdge[k]! * t) as RGB,
             smooth(bgd)
         );
         if (bgd > 1) continue;
@@ -100,10 +112,10 @@ for (let y = 0; y < N; y++) {
     raw[y * (N * 4 + 1)] = 0;
     for (let x = 0; x < N; x++) {
         const o = (y * N + x) * 4;
-        const a = img[o + 3];
+        const a = img[o + 3]!;
         const d = y * (N * 4 + 1) + 1 + x * 4;
         for (let k = 0; k < 3; k++)
-            raw[d + k] = Math.round((a ? img[o + k] / a : 0) * 255);
+            raw[d + k] = Math.round((a ? img[o + k]! / a : 0) * 255);
         raw[d + 3] = Math.round(a * 255);
     }
 }
@@ -112,12 +124,12 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     return c >>> 0;
 });
-const crc = (buf) => {
+const crc = (buf: Buffer): number => {
     let c = 0xffffffff;
-    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
 };
-const chunk = (type, data) => {
+const chunk = (type: string, data: Buffer): Buffer => {
     const len = Buffer.alloc(4);
     len.writeUInt32BE(data.length);
     const td = Buffer.concat([Buffer.from(type), data]);
