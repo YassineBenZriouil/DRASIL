@@ -4,7 +4,7 @@ Drasil works entirely on your computer.
 
 - **No network use.** Drasil doesn't send file names, paths, folder contents, usage data or crash reports anywhere. There is no telemetry, no analytics, no advertising and no account. It works fully offline, and the app blocks every network request inside itself, so that nothing can slip through by accident.
 - **The one exception: updates, and only when you ask.** "Check for updates" (Settings → About, or Drasil → Check for Updates on macOS) contacts GitHub, where Drasil's releases are published, to see if there's a newer version. It downloads one only after you agree. You can also turn on a weekly check; it's off by default. The check sends nothing about your files.
-- **Links you click** open in your web browser: on macOS, Help → User Guide and Help → Report a Bug…, and "Open the download page" when this copy is updated by a package manager. A bug report started from the Help menu is pre-filled with your Drasil version and operating system only; you decide what else to write.
+- **Links you click** open in your web browser: only "Open the download page", offered when this copy is updated by a package manager. The app itself has no other outside links.
 - **What's stored on your computer**, in Drasil's settings folder:
     - `settings.json`: your preferences and the last location you opened.
     - `cache/`: saved folder-size totals, so sizes appear sooner next time. They're marked as possibly out of date and recalculated. You can clear the cache in Settings → Cache.

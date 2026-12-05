@@ -157,5 +157,5 @@ Drasil never updates on its own. Settings → About → **Check for updates…**
 - **The view looks wrong or out of date:** press F5 to read the folder again.
 - **Sizes look wrong:** Settings → Cache → Clear cache, then reopen the location.
 - **Drasil stops responding:** it offers to reload the window. Reloading reads your folders again and changes nothing.
-- **Reporting a problem:** open a new issue on the [issues page](https://github.com/YassineBenZriouil/DRASIL/issues) (on macOS you can also use Help → Report a Bug…, which fills in your Drasil version and system). If you like, attach the log from Settings → About → Open the log folder. It's a plain text file you can look through first.
+- **Reporting a problem:** open a new issue on the [issues page](https://github.com/YassineBenZriouil/DRASIL/issues). If you like, attach the log from Settings → About → Open the log folder. It's a plain text file you can look through first.
 - **Start fresh:** quit Drasil and delete its settings folder (see [Privacy](PRIVACY.md) for where it is). Your files are never inside it.

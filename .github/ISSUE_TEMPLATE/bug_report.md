@@ -14,7 +14,7 @@ labels: bug
 2.
 
 **Version and system**
-(Drasil version, shown in Settings → About, and your Windows / macOS / Linux version. On macOS, Help → Report a Bug… fills this in.)
+(Drasil version, shown in Settings → About, and your Windows / macOS / Linux version.)
 
 **Log (optional)**
 Settings → About → Open the log folder. Attach `drasil.log` if you're comfortable with it. It contains error messages, which can include folder paths, so look it over first.

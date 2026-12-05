@@ -8,7 +8,6 @@ import {
 } from 'electron';
 import { join } from 'node:path';
 import { registerIpc } from './ipc';
-import { openLink } from './about';
 import { log } from './log';
 import { blockNetwork } from './network';
 import { checkForUpdates, maybeCheckWeekly } from './updates';
@@ -135,12 +134,10 @@ function setMenu(): void {
             {
                 role: 'help',
                 submenu: [
-                    { label: 'User Guide', click: () => openLink('guide') },
                     {
                         label: 'Keyboard Shortcuts',
                         click: () => command('shortcuts'),
                     },
-                    { label: 'Report a Bug…', click: () => openLink('bug') },
                 ],
             },
         ])
