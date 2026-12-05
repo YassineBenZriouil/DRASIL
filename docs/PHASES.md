@@ -1,5 +1,7 @@
 # Drasil — Development Phases
 
+> **Status: complete.** All ten phases are done; this file is kept as the history of how Drasil was built. Some details below describe the plan at the time (for example the original dark, glowing look, since replaced by the monochrome YBZ Design System). For how the app works today, see `TECHNICAL.md` and `USER-GUIDE.md`.
+
 Ten phases from an empty repo to a public release. Each phase ends with a usable, testable build on Windows, macOS and Linux. Don't start a phase until the previous phase's exit criteria are met.
 
 Product requirements live in `NON-TECHNICAL.md`; technical decisions go in `TECHNICAL.md`.

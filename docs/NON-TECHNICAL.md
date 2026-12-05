@@ -88,18 +88,17 @@ The tree must remain understandable even when its branches become large and comp
 
 ### 4.2 The visual identity
 
-Drasil's default appearance is dark, atmospheric, and immersive.
+Drasil follows the YBZ Design System: black, white and greys, flat and quiet, so the tree itself carries the atmosphere. It comes in dark and light themes, and can follow the operating system.
 
-The visual language may include:
+The visual language includes:
 
-- Deep, dark backgrounds.
+- Deep black (or soft light) backgrounds.
 - Elegant branches and fine connecting lines.
-- Subtle lighting and restrained glow.
+- No glows, gradients or shadows; red only for errors and destructive actions.
 - Gentle transitions as branches open and close.
-- Distinctive shapes for folders, files, and special items.
-- Soft depth and layered visual elements.
-- Clear highlights for selected and searched items.
-- Carefully controlled motion that gives the world a sense of life.
+- Distinctive grey shapes for folders, files, and special items, so file types and states never depend on colour.
+- Clear rings for selected, searched and highlighted items.
+- Carefully controlled motion that gives the world a sense of life, including a quiet animated background while no location is open.
 
 The experience should feel like exploring a mysterious, beautifully designed digital ecosystem.
 

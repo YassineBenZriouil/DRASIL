@@ -2,7 +2,7 @@
 
 ## One-time setup
 
-1. **Repository.** The project lives at `github.com/YassineBenZriouil/DRASIL`. If it ever moves, update `package.json` (`author.email`, `homepage`, `repository`, `bugs`), `README.md`, `docs/USER-GUIDE.md`, `docs/index.html` and `.github/ISSUE_TEMPLATE/config.yml`. In-app updates, bug reports and links all read the repository from `package.json`.
+1. **Repository.** The project lives at `github.com/YassineBenZriouil/DRASIL`. If it ever moves, update `package.json` (`homepage`, `repository`, `bugs`), `README.md`, `docs/USER-GUIDE.md`, `docs/index.html` and `.github/ISSUE_TEMPLATE/config.yml`. In-app updates and the macOS Help menu links read the repository from `package.json`.
 2. **Windows code signing.** Get a code-signing certificate (OV or EV, or Azure Trusted Signing). Add the repository secrets `WIN_CSC_LINK` (the `.pfx`, base64-encoded) and `WIN_CSC_KEY_PASSWORD`. Unsigned builds work, but SmartScreen warns about them.
 3. **macOS signing and notarization.** Join the Apple Developer Program. Export a "Developer ID Application" certificate as `.p12` and add the secrets `MAC_CSC_LINK` (base64) and `MAC_CSC_KEY_PASSWORD`. For notarization, add `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` (from appleid.apple.com) and `APPLE_TEAM_ID`.
 4. **Download page.** In the repository settings, turn on GitHub Pages from the `main` branch, `/docs` folder. `docs/index.html` is the download page.
@@ -18,7 +18,7 @@
     - Linux: `.AppImage`, `.deb`, `.rpm` (+ `latest-linux.yml`)
 4. Go through the launch checklist below, then publish the draft. Installed copies only see an update once the release is published.
 
-To build locally instead: `npm run dist` builds the installers for the current platform in `dist/`, and `npm run dist:dir` builds just the unpacked app. Set `CSC_IDENTITY_AUTO_DISCOVERY=false` for an unsigned local build on macOS.
+To build locally instead: `npm run dist` builds the installers for the current platform in `dist/`, and `npm run dist:dir` builds just the unpacked app. Both type-check first. Set `CSC_IDENTITY_AUTO_DISCOVERY=false` for an unsigned local build on macOS. Packaged builds have Electron fuses flipped (`electronFuses` in `electron-builder.yml`); on macOS the ad-hoc signature is reset so unsigned builds still start on Apple silicon.
 
 ## Launch checklist
 
@@ -39,7 +39,7 @@ Do this on a **fresh** machine (or a new user account) for each system. Use a fo
 
 - [ ] Open folders, search, filter, open a file, reveal it in the file manager.
 - [ ] Create, rename, move, copy (with a name conflict), move to Trash, delete permanently, move to a USB drive, unplug the drive.
-- [ ] Change theme, size and motion. Switch to List only and use it with a screen reader.
+- [ ] Change theme (Dark / Light / Auto), interface size and animation (Full / Reduced / Auto). Switch Settings → Layout → View to List and use it with a screen reader.
 
 **Upgrade**
 

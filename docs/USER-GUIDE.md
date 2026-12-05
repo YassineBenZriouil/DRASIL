@@ -3,14 +3,14 @@
 ## Getting started
 
 1. **Install** Drasil from the [download page](https://github.com/YassineBenZriouil/DRASIL/releases/latest) and open it.
-2. **Pick a place to start**, such as Home, Documents or a drive. Drasil reads only that place, a little at a time, so the first view appears right away.
+2. **Pick a place to start**, such as Home, Documents or a drive (the welcome screen lists Places and Drives; later, use **Choose a location…** in the middle of the empty window). Drasil reads only that place, a little at a time, so the first view appears right away.
 3. **Explore:** click a folder to open it, drag empty space to move around, and scroll or pinch to zoom. Double-click a folder to make it the center of the tree. Right-click anything for actions.
 
 Next time, Drasil opens where you left off. You can change this in Settings → When Drasil opens.
 
 ## Reading the tree
 
-The location you opened sits in the middle; its folders branch outward and files are leaves. Shapes tell you the state of each folder, so you don't need to rely on color:
+The location you opened sits in the middle; its folders branch outward and files are leaves. Drasil is drawn in black, white and greys. Folders are always circles, and their shape tells you their state. Click **Legend** in the bottom bar at any time to see every shape:
 
 | Shape                       | Meaning                                                 |
 | --------------------------- | ------------------------------------------------------- |
@@ -23,7 +23,22 @@ The location you opened sits in the middle; its folders branch outward and files
 | ⊗ ring with ✕               | No access (dashed: the drive or folder isn't available) |
 | △ triangle                  | Something went wrong reading it                         |
 
-Files are colored by type (images, video, audio, documents, archives, code, programs). Dashed branches are links (shortcuts, symlinks or junctions) to somewhere else. Faded items are hidden files.
+Files are never circles. Each type has its own grey shape:
+
+| Shape               | File type   |
+| ------------------- | ----------- |
+| ■ filled square     | Documents   |
+| □ outlined square   | Archives    |
+| ◆ filled diamond    | Images      |
+| ◇ outlined diamond  | Code files  |
+| ▶ filled triangle   | Videos      |
+| ▷ outlined triangle | Audio files |
+| ✚ plus              | Programs    |
+| leaf (a small oval) | Other files |
+
+When you're zoomed far out, files shrink to plain dots; zoom in to see their shapes. A dashed outline is a file that couldn't be read. Dashed branches are links (shortcuts, symlinks or junctions) to somewhere else. Faded items are hidden files.
+
+The selected item has a solid ring around it. Search matches have two thin rings, and highlighted items (largest or oldest) a dashed ring.
 
 When a folder has too many items to show at the current zoom, they appear as a single band saying "N items · zoom in". Zoom in, or click the band, to see them one by one. Names show when there's room for them and are never shrunk to an unreadable size.
 
@@ -31,9 +46,10 @@ The bar at the bottom and the **Details** panel describe the selected item in wo
 
 ## Getting around
 
-- **Back / Forward / Up** in the toolbar, or Alt+← / Alt+→ / Alt+↑ (or Backspace). The mouse's back and forward buttons work too.
+- The toolbar buttons are icons; hover over one to see its name and shortcut.
+- **Back / Forward / Parent folder** (the arrow icons at the left of the toolbar), or Alt+← / Alt+→ / Alt+↑ (or Backspace). The mouse's back and forward buttons work too.
 - The **path bar** under the toolbar shows where you are. Click any part of it to go there.
-- **Overview** (Home) shows the whole tree. **Locate** (C) glides to the selection.
+- **Overview** (Home) shows the whole tree. **Locate** (C) glides to the selection. Both are icon buttons on the right of the toolbar.
 - **Locations** in the toolbar switch drives and places. Drives that are plugged in or removed are noticed within a few seconds.
 
 ## Managing files
@@ -41,7 +57,7 @@ The bar at the bottom and the **Details** panel describe the selected item in wo
 | To…                          | Do this                                                              |
 | ---------------------------- | -------------------------------------------------------------------- |
 | Open a file                  | Double-click it, or press Enter                                      |
-| Show it in Explorer / Finder | Details panel, or right-click → Show in …                            |
+| Show it in Explorer / Finder | Details panel → Show in …, or right-click → Show in …                |
 | Make a new folder            | Right-click a folder → New folder…, or Ctrl+Shift+N                  |
 | Rename                       | F2                                                                   |
 | Move                         | Drag onto a folder, or Ctrl+X then Ctrl+V                            |
@@ -62,14 +78,14 @@ Drasil is careful with your files:
 ## Search, filters and discovery
 
 - **Search** (Ctrl+F): type part of a name. Matches appear as they're found, closest folders first, each showing which folder it's in. Click a result to open the way to it in the tree. The search says how many folders it checked and whether some couldn't be read, so you always know if the results might be incomplete. It stops at 1,000 matches.
-- **Filters** (toolbar → Filters): show only certain file types, files above a size, or files from a time range; show folders only; or hide hidden items. Folders always stay so the tree keeps its shape. When filters are on, the bottom bar says how many items are hidden, so they're never mistaken for deleted ones.
-- **Sort** by name, size or date, and **highlight** the largest folders, largest files or oldest files.
+- **Filters** (the **Filters** button in the toolbar, or Ctrl+Shift+F): show only certain file types, files above a size, or files from a time range; show folders only; or hide hidden items. Folders always stay so the tree keeps its shape. When filters are on, the bottom bar says how many items are hidden, so they're never mistaken for deleted ones.
+- **Sort** by name, size or date, and **highlight** the largest folders, largest files or oldest files (in the same panel, under Discover).
 
 ## List view and accessibility
 
-- Press **L** for a list view beside the tree, or choose Settings → Layout → List only. It's a standard tree list that works with screen readers (Narrator, NVDA, JAWS, VoiceOver, Orca). Use ↑/↓, → to open a folder, ← to close it or go to its parent, Home/End, Page Up/Down, Enter to open, Space to select, Ctrl+Space to add to the selection, and type a name to jump to it.
+- Press **L** for a list view beside the tree, or choose Settings → Layout → View → **List** (or **Tree + list** to keep both). It's a standard tree list that works with screen readers (Narrator, NVDA, JAWS, VoiceOver, Orca). Use ↑/↓, → to open a folder, ← to close it or go to its parent, Home/End, Page Up/Down, Enter to open, Space to select, Ctrl+Space to add to the selection, and type a name to jump to it.
 - On the tree itself, the arrow keys move around: ↑ goes to the parent, ↓ into a folder, ← and → to the neighbours.
-- Settings has light and dark themes, interface size (75–200%), and reduced motion (no animations).
+- Settings → Appearance has **Theme** (Dark, Light or Auto, which follows your system), **Animation** (Full, Reduced or Auto; Reduced turns animations off, including the moving background on the welcome screen and the empty window), and **Interface size** (75–200%).
 - **F1** lists every keyboard shortcut. Each can be changed in Settings → Keyboard shortcuts.
 
 ## Keyboard shortcuts
@@ -141,5 +157,5 @@ Drasil never updates on its own. Settings → About → **Check for updates…**
 - **The view looks wrong or out of date:** press F5 to read the folder again.
 - **Sizes look wrong:** Settings → Cache → Clear cache, then reopen the location.
 - **Drasil stops responding:** it offers to reload the window. Reloading reads your folders again and changes nothing.
-- **Reporting a problem:** Settings → About → Report a bug. If you like, attach the log from Settings → About → Open the log folder. It's a plain text file you can look through first.
+- **Reporting a problem:** open a new issue on the [issues page](https://github.com/YassineBenZriouil/DRASIL/issues) (on macOS you can also use Help → Report a Bug…, which fills in your Drasil version and system). If you like, attach the log from Settings → About → Open the log folder. It's a plain text file you can look through first.
 - **Start fresh:** quit Drasil and delete its settings folder (see [Privacy](PRIVACY.md) for where it is). Your files are never inside it.
