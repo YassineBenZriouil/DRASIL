@@ -3,196 +3,1519 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Drasil — a living world for your files</title>
+        <title>Drasil: a living world for your files</title>
         <meta
             name="description"
             content="Drasil is a private, offline file manager for Windows, macOS and Linux that shows your files as an interactive radial tree."
         />
+        <meta name="theme-color" content="#000000" />
         <link rel="icon" href="icon.png" />
+        <script>
+            // Pre-paint theme: localStorage.theme is dark, light or auto.
+            // Auto (or nothing stored) leaves <html> classless so the
+            // prefers-color-scheme media query decides.
+            (function () {
+                var t = null;
+                try {
+                    t = localStorage.getItem('theme');
+                } catch (e) {}
+                var root = document.documentElement;
+                if (t === 'light' || t === 'dark') root.classList.add(t);
+                var light =
+                    t === 'light' ||
+                    (t !== 'dark' &&
+                        matchMedia('(prefers-color-scheme: light)').matches);
+                var m = document.querySelector('meta[name="theme-color"]');
+                if (m) m.setAttribute('content', light ? '#f5f5f7' : '#000000');
+            })();
+        </script>
         <style>
+            /* YBZ Design System 1.0.0 palette (dist/css/tokens.css), with
+               prefers-color-scheme as the default and .light / .dark on
+               <html> as an explicit override. */
             :root {
                 color-scheme: dark;
-                --bg: #07090d;
-                --panel: #0e1218;
-                --line: #2a3440;
-                --text: #d8e2dc;
-                --muted: #8f9c96;
-                --accent: #7fd1a8;
+                --c-bg: #000000;
+                --c-surface-1: #0a0a0a;
+                --c-surface-2: #111111;
+                --c-border: #1a1a1a;
+                --c-border-sub: #1e1e1e;
+                --c-border-in: #2a2a2a;
+                --c-hover: #141414;
+                --c-active: #1a1a1a;
+                --c-text-1: #ffffff;
+                --c-text-2: #c7c7c7;
+                --c-text-3: #999999;
+                --c-text-4: #8a8a8a;
+                --c-text-5: #6e6e6e;
+                --c-text-6: #4a4a4a;
+                --c-btn-bg: #ffffff;
+                --c-btn-text: #000000;
+                --c-selection: #4a4a4a;
+                --font-ui:
+                    -apple-system, 'SF Pro Display', 'SF Pro Text',
+                    BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+                --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+                --r-chip: 6px;
+                --r-tab: 8px;
+                --r-control: 10px;
+                --r-card: 16px;
+                --t-hover: 150ms ease;
+                --t-theme: 200ms ease;
+            }
+            :root.light {
+                color-scheme: light;
+                --c-bg: #f5f5f7;
+                --c-surface-1: #ffffff;
+                --c-surface-2: #fafafa;
+                --c-border: #d5d5d5;
+                --c-border-sub: #e5e5e5;
+                --c-border-in: #c7c7c7;
+                --c-hover: #f0f0f2;
+                --c-active: #e8e8ed;
+                --c-text-1: #1d1d1f;
+                --c-text-2: #555555;
+                --c-text-3: #888888;
+                --c-text-4: #6e6e73;
+                --c-text-5: #8e8e93;
+                --c-text-6: #aeaeb2;
+                --c-btn-bg: #1d1d1f;
+                --c-btn-text: #ffffff;
+                --c-selection: #c7c7c7;
             }
             @media (prefers-color-scheme: light) {
-                :root {
+                :root:not(.dark) {
                     color-scheme: light;
-                    --bg: #f6f7f5;
-                    --panel: #ffffff;
-                    --line: #c9d1cd;
-                    --text: #1c2421;
-                    --muted: #56625c;
-                    --accent: #1f7a52;
+                    --c-bg: #f5f5f7;
+                    --c-surface-1: #ffffff;
+                    --c-surface-2: #fafafa;
+                    --c-border: #d5d5d5;
+                    --c-border-sub: #e5e5e5;
+                    --c-border-in: #c7c7c7;
+                    --c-hover: #f0f0f2;
+                    --c-active: #e8e8ed;
+                    --c-text-1: #1d1d1f;
+                    --c-text-2: #555555;
+                    --c-text-3: #888888;
+                    --c-text-4: #6e6e73;
+                    --c-text-5: #8e8e93;
+                    --c-text-6: #aeaeb2;
+                    --c-btn-bg: #1d1d1f;
+                    --c-btn-text: #ffffff;
+                    --c-selection: #c7c7c7;
                 }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                :root {
+                    --t-hover: 0ms;
+                    --t-theme: 0ms;
+                }
+            }
+
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+            }
+            html {
+                -webkit-text-size-adjust: 100%;
             }
             body {
                 margin: 0;
-                background: radial-gradient(
-                    ellipse at top,
-                    color-mix(in srgb, var(--accent) 12%, var(--bg)) 0%,
-                    var(--bg) 60%
-                );
-                background-color: var(--bg);
-                color: var(--text);
-                font:
-                    16px/1.6 system-ui,
-                    sans-serif;
+                background-color: var(--c-bg);
+                color: var(--c-text-1);
+                font-family: var(--font-ui);
+                font-size: 1rem;
+                line-height: 1.5;
+                -webkit-font-smoothing: antialiased;
+                -moz-osx-font-smoothing: grayscale;
+                transition:
+                    background-color var(--t-theme),
+                    color var(--t-theme);
             }
-            main {
-                max-width: 760px;
-                margin: 0 auto;
-                padding: 48px 16px;
-            }
-            header {
-                text-align: center;
-            }
-            header img {
-                width: 112px;
-                height: 112px;
-            }
-            h1 {
-                margin: 8px 0 0;
-                font-weight: 300;
-                letter-spacing: 0.2em;
-                color: var(--accent);
-            }
-            .tagline {
-                font-size: 20px;
-                margin: 4px 0 24px;
-            }
-            .downloads {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-                gap: 12px;
-                margin: 24px 0;
-            }
-            .downloads a {
-                display: block;
-                padding: 16px;
-                background: var(--panel);
-                border: 1px solid var(--line);
-                border-radius: 10px;
-                color: inherit;
-                text-decoration: none;
-            }
-            .downloads a:hover,
-            .downloads a:focus-visible {
-                border-color: var(--accent);
-                outline: none;
-            }
-            .downloads strong {
-                display: block;
-                font-size: 18px;
-            }
-            .downloads span {
-                color: var(--muted);
-                font-size: 14px;
-            }
-            ul {
-                padding-left: 20px;
+            ::selection {
+                background: var(--c-selection);
+                color: var(--c-text-1);
             }
             a {
-                color: var(--accent);
+                color: var(--c-text-1);
+                text-decoration: underline;
+                text-decoration-color: var(--c-text-5);
+                text-underline-offset: 3px;
+                transition: text-decoration-color var(--t-hover);
             }
+            a:hover {
+                text-decoration-color: var(--c-text-1);
+            }
+            :focus-visible {
+                outline: 2px solid var(--c-text-1);
+                outline-offset: 2px;
+                border-radius: var(--r-chip);
+            }
+            img {
+                display: block;
+                max-width: 100%;
+                height: auto;
+            }
+            svg {
+                flex: none;
+            }
+            .skip {
+                position: absolute;
+                left: 16px;
+                top: -48px;
+                padding: 8px 12px;
+                background: var(--c-btn-bg);
+                color: var(--c-btn-text);
+                border-radius: var(--r-tab);
+                text-decoration: none;
+                z-index: 10;
+            }
+            .skip:focus {
+                top: 12px;
+            }
+            .wrap {
+                max-width: 1120px;
+                margin: 0 auto;
+                padding: 0 40px;
+            }
+
+            /* Header */
+            .site-header {
+                border-bottom: 1px solid var(--c-border-sub);
+                background: var(--c-surface-1);
+                transition:
+                    background-color var(--t-theme),
+                    border-color var(--t-theme);
+            }
+            .site-header .wrap {
+                display: flex;
+                align-items: center;
+                gap: 24px;
+                min-height: 64px;
+            }
+            .brand {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                text-decoration: none;
+                color: var(--c-text-1);
+                font-size: 0.75rem;
+                font-weight: 600;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+            }
+            .brand img {
+                width: 28px;
+                height: 28px;
+                filter: grayscale(1);
+            }
+            .site-nav {
+                display: flex;
+                gap: 4px;
+                margin-left: auto;
+            }
+            .site-nav a {
+                color: var(--c-text-4);
+                text-decoration: none;
+                font-size: 0.875rem;
+                font-weight: 500;
+                padding: 8px 12px;
+                border-radius: var(--r-tab);
+                transition:
+                    color var(--t-hover),
+                    background-color var(--t-hover);
+            }
+            .site-nav a:hover {
+                color: var(--c-text-1);
+                background: var(--c-hover);
+            }
+
+            /* Segmented control (Dark / Light / Auto) */
+            .segmented {
+                display: inline-flex;
+                background: var(--c-surface-1);
+                border: 1px solid var(--c-border-sub);
+                border-radius: var(--r-control);
+                padding: 3px;
+                gap: 2px;
+            }
+            .segmented button {
+                font: inherit;
+                font-size: 0.8rem;
+                font-weight: 500;
+                letter-spacing: -0.01em;
+                color: var(--c-text-4);
+                background: transparent;
+                border: 0;
+                border-radius: var(--r-tab);
+                padding: 6px 12px;
+                cursor: pointer;
+                transition:
+                    color var(--t-hover),
+                    background-color var(--t-hover);
+            }
+            .segmented button:hover {
+                color: var(--c-text-2);
+            }
+            .segmented button[aria-checked='true'] {
+                background: var(--c-active);
+                color: var(--c-text-1);
+            }
+
+            /* Hero */
+            .hero {
+                position: relative;
+                border-bottom: 1px solid var(--c-border-sub);
+                overflow: hidden;
+            }
+            .hero canvas {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+            }
+            .hero .wrap {
+                position: relative;
+                padding-top: 120px;
+                padding-bottom: 120px;
+            }
+            .hero-copy {
+                max-width: 560px;
+            }
+            .eyebrow {
+                margin: 0 0 16px;
+                color: var(--c-text-4);
+                font-size: 0.75rem;
+                font-weight: 600;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+            }
+            h1 {
+                margin: 0;
+                font-size: clamp(2.5rem, 6vw, 4rem);
+                font-weight: 700;
+                letter-spacing: -0.04em;
+                line-height: 1.05;
+            }
+            .lede {
+                margin: 24px 0 0;
+                color: var(--c-text-2);
+                font-size: 1.125rem;
+                line-height: 1.6;
+                max-width: 480px;
+            }
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px;
+                margin-top: 32px;
+            }
+            .btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                min-height: 44px;
+                padding: 0 20px;
+                border-radius: var(--r-control);
+                font-size: 0.875rem;
+                font-weight: 600;
+                letter-spacing: -0.01em;
+                text-decoration: none;
+                transition:
+                    opacity var(--t-hover),
+                    color var(--t-hover),
+                    border-color var(--t-hover);
+            }
+            .btn-primary {
+                background: var(--c-btn-bg);
+                color: var(--c-btn-text);
+            }
+            .btn-primary:hover {
+                opacity: 0.85;
+            }
+            .btn-primary:active {
+                opacity: 0.65;
+            }
+            .btn-ghost {
+                border: 1px solid var(--c-border-in);
+                color: var(--c-text-4);
+                font-weight: 500;
+                background: var(--c-bg);
+            }
+            .btn-ghost:hover {
+                color: var(--c-text-1);
+                border-color: var(--c-text-4);
+            }
+            .meta {
+                margin: 16px 0 0;
+                color: var(--c-text-4);
+                font-size: 0.8rem;
+            }
+
+            /* Sections */
+            section.block {
+                padding: 96px 0;
+                border-bottom: 1px solid var(--c-border-sub);
+            }
+            h2 {
+                margin: 0;
+                font-size: clamp(1.5rem, 3vw, 2rem);
+                font-weight: 700;
+                letter-spacing: -0.04em;
+                line-height: 1.15;
+            }
+            .section-lede {
+                margin: 12px 0 0;
+                color: var(--c-text-4);
+                max-width: 560px;
+            }
+            .shot {
+                margin: 48px 0 0;
+                border: 1px solid var(--c-border-sub);
+                border-radius: var(--r-card);
+                overflow: hidden;
+                background: var(--c-surface-2);
+            }
+            .shot-light {
+                display: none;
+            }
+            :root.light .shot-dark {
+                display: none;
+            }
+            :root.light .shot-light {
+                display: block;
+            }
+            @media (prefers-color-scheme: light) {
+                :root:not(.dark) .shot-dark {
+                    display: none;
+                }
+                :root:not(.dark) .shot-light {
+                    display: block;
+                }
+            }
+            figcaption {
+                padding: 12px 16px;
+                border-top: 1px solid var(--c-border-sub);
+                color: var(--c-text-4);
+                font-size: 0.8rem;
+            }
+
+            .grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+                margin-top: 48px;
+            }
+            .card {
+                background: var(--c-surface-2);
+                border: 1px solid var(--c-border-sub);
+                border-radius: var(--r-card);
+                padding: 24px;
+                transition:
+                    background-color var(--t-theme),
+                    border-color var(--t-theme);
+            }
+            .card .icon {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 40px;
+                height: 40px;
+                border: 1px solid var(--c-border-in);
+                border-radius: var(--r-control);
+                color: var(--c-text-1);
+            }
+            h3 {
+                margin: 20px 0 0;
+                font-size: 1rem;
+                font-weight: 600;
+                letter-spacing: -0.01em;
+            }
+            .card p {
+                margin: 8px 0 0;
+                color: var(--c-text-4);
+                font-size: 0.9rem;
+                line-height: 1.55;
+            }
+
+            .gallery {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+                margin-top: 16px;
+            }
+            .gallery figure {
+                margin: 0;
+                border: 1px solid var(--c-border-sub);
+                border-radius: var(--r-card);
+                overflow: hidden;
+                background: var(--c-surface-2);
+            }
+
+            /* Privacy */
+            .privacy {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 48px;
+                align-items: start;
+            }
+            .checks {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                border: 1px solid var(--c-border-sub);
+                border-radius: var(--r-card);
+                background: var(--c-surface-2);
+            }
+            .checks li {
+                display: flex;
+                gap: 12px;
+                align-items: flex-start;
+                padding: 16px 20px;
+                color: var(--c-text-2);
+            }
+            .checks li + li {
+                border-top: 1px solid var(--c-border-sub);
+            }
+            .checks svg {
+                margin-top: 3px;
+                color: var(--c-text-1);
+            }
+
+            /* Downloads */
+            .downloads {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+                margin-top: 48px;
+            }
+            .dl {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                padding: 24px;
+                background: var(--c-surface-2);
+                border: 1px solid var(--c-border-sub);
+                border-radius: var(--r-card);
+                color: var(--c-text-1);
+                text-decoration: none;
+                transition:
+                    border-color var(--t-hover),
+                    background-color var(--t-hover);
+            }
+            .dl:hover {
+                border-color: var(--c-text-4);
+            }
+            .dl .os {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 16px;
+                color: var(--c-text-1);
+            }
+            .dl .arrow {
+                color: var(--c-text-4);
+            }
+            .dl strong {
+                font-size: 1.125rem;
+                font-weight: 600;
+                letter-spacing: -0.01em;
+            }
+            .dl span {
+                color: var(--c-text-4);
+                font-size: 0.875rem;
+            }
+            .note {
+                margin: 16px 0 0;
+                color: var(--c-text-4);
+                font-size: 0.875rem;
+            }
+
+            /* Help */
+            .help {
+                list-style: none;
+                margin: 32px 0 0;
+                padding: 0;
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+            }
+            .help a {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                min-height: 56px;
+                padding: 0 20px;
+                border: 1px solid var(--c-border-sub);
+                border-radius: var(--r-control);
+                background: var(--c-surface-2);
+                text-decoration: none;
+                font-weight: 500;
+                transition: border-color var(--t-hover);
+            }
+            .help a:hover {
+                border-color: var(--c-text-4);
+            }
+            .help svg {
+                color: var(--c-text-4);
+            }
+
             footer {
-                margin-top: 40px;
-                color: var(--muted);
-                font-size: 14px;
-                text-align: center;
+                padding: 40px 0 48px;
+                color: var(--c-text-4);
+                font-size: 0.875rem;
+            }
+            footer .wrap {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                gap: 16px;
+            }
+            footer p {
+                margin: 0;
+            }
+
+            @media (max-width: 900px) {
+                .grid,
+                .downloads,
+                .help,
+                .gallery {
+                    grid-template-columns: 1fr 1fr;
+                }
+                .privacy {
+                    grid-template-columns: 1fr;
+                    gap: 32px;
+                }
+            }
+            @media (max-width: 767px) {
+                .wrap {
+                    padding: 0 20px;
+                }
+                .site-nav {
+                    display: none;
+                }
+                .site-header .wrap {
+                    justify-content: space-between;
+                }
+                .segmented button {
+                    min-height: 36px;
+                }
+                .hero .wrap {
+                    padding-top: 64px;
+                    padding-bottom: 72px;
+                }
+                .lede {
+                    font-size: 1rem;
+                }
+                section.block {
+                    padding: 64px 0;
+                }
+                .grid,
+                .downloads,
+                .help,
+                .gallery {
+                    grid-template-columns: 1fr;
+                }
+                .card,
+                .dl,
+                .shot,
+                .gallery figure,
+                .checks {
+                    border-radius: 12px;
+                }
+                .card,
+                .dl {
+                    padding: 20px;
+                }
+                .shot,
+                .grid,
+                .downloads {
+                    margin-top: 32px;
+                }
+                .actions .btn {
+                    flex: 1 1 100%;
+                    justify-content: center;
+                }
             }
         </style>
     </head>
     <body>
-        <main>
-            <header>
-                <img src="icon.png" alt="" />
-                <h1>DRASIL</h1>
-                <p class="tagline">A living world for your files.</p>
-                <p>
-                    Drasil shows your folders and files as an interactive tree:
-                    folders are branches, files are leaves. See the shape of
-                    your whole drive, then zoom in and manage your files right
-                    there.
-                </p>
-            </header>
+        <a class="skip" href="#main">Skip to content</a>
+        <header class="site-header">
+            <div class="wrap">
+                <a class="brand" href="#top" aria-label="Drasil home">
+                    <img src="icon.png" alt="" width="28" height="28" />
+                    Drasil
+                </a>
+                <nav class="site-nav" aria-label="Sections">
+                    <a href="#features">Features</a>
+                    <a href="#privacy">Privacy</a>
+                    <a href="#download">Download</a>
+                    <a href="#help">Help</a>
+                </nav>
+                <div class="segmented" role="radiogroup" aria-label="Theme">
+                    <button type="button" role="radio" data-theme="dark">
+                        Dark
+                    </button>
+                    <button type="button" role="radio" data-theme="light">
+                        Light
+                    </button>
+                    <button type="button" role="radio" data-theme="auto">
+                        Auto
+                    </button>
+                </div>
+            </div>
+        </header>
 
-            <!-- Each button goes to the latest release, where all installers are listed. -->
-            <section class="downloads" aria-label="Download">
-                <a
-                    href="https://github.com/YassineBenZriouil/DRASIL/releases/latest"
-                >
-                    <strong>Windows</strong>
-                    <span>Windows 10 and 11 · .exe installer</span>
-                </a>
-                <a
-                    href="https://github.com/YassineBenZriouil/DRASIL/releases/latest"
-                >
-                    <strong>macOS</strong>
-                    <span
-                        >macOS 12 or later · Apple silicon or Intel · .dmg</span
-                    >
-                </a>
-                <a
-                    href="https://github.com/YassineBenZriouil/DRASIL/releases/latest"
-                >
-                    <strong>Linux</strong>
-                    <span>.AppImage, .deb or .rpm</span>
-                </a>
+        <main id="main">
+            <section class="hero" id="top" aria-labelledby="hero-title">
+                <canvas id="threads" aria-hidden="true"></canvas>
+                <div class="wrap">
+                    <div class="hero-copy">
+                        <p class="eyebrow">File manager · Offline · Free</p>
+                        <h1 id="hero-title">A living world for your files.</h1>
+                        <p class="lede">
+                            Drasil shows your folders and files as an
+                            interactive tree: folders are branches, files are
+                            leaves. See the shape of your whole drive, then zoom
+                            in and manage your files right there.
+                        </p>
+                        <div class="actions">
+                            <a
+                                class="btn btn-primary"
+                                href="https://github.com/YassineBenZriouil/DRASIL/releases/latest"
+                            >
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5"
+                                    />
+                                    <path d="M5 19h14" />
+                                </svg>
+                                Download Drasil
+                            </a>
+                            <a class="btn btn-ghost" href="USER-GUIDE">
+                                Read the user guide
+                            </a>
+                        </div>
+                        <p class="meta">
+                            Windows, macOS and Linux · MIT license · No account
+                        </p>
+                    </div>
+                </div>
             </section>
 
-            <h2>Why Drasil</h2>
-            <ul>
-                <li>
-                    <strong>See the big picture.</strong> Large and deeply
-                    nested folders stand out at a glance; folder sizes are
-                    worked out in the background.
-                </li>
-                <li>
-                    <strong>A real file manager.</strong> Move, copy, rename and
-                    delete in the tree. Nothing is ever overwritten without
-                    asking, and deleting goes to the Trash.
-                </li>
-                <li>
-                    <strong>Find anything.</strong> Search by name, filter by
-                    type, size or date, and highlight the largest or oldest
-                    files.
-                </li>
-                <li>
-                    <strong>For everyone.</strong> Every action works from the
-                    keyboard, and a list view works with screen readers. Light
-                    and dark themes, and reduced motion.
-                </li>
-                <li>
-                    <strong>Private.</strong> No account, no telemetry, no
-                    internet needed. Your files and their names never leave your
-                    computer. <a href="PRIVACY">Privacy details</a>.
-                </li>
-            </ul>
+            <section class="block" id="features" aria-labelledby="f-title">
+                <div class="wrap">
+                    <h2 id="f-title">Why Drasil</h2>
+                    <p class="section-lede">
+                        A real file manager that lets you see the whole shape of
+                        your drive before you start working in it.
+                    </p>
 
-            <h2>Help</h2>
-            <ul>
-                <li><a href="USER-GUIDE">User guide</a></li>
-                <li>
-                    <a
-                        href="https://github.com/YassineBenZriouil/DRASIL/issues/new?labels=bug"
-                        >Report a bug</a
-                    >
-                </li>
-                <li>
-                    <a href="https://github.com/YassineBenZriouil/DRASIL"
-                        >Source code</a
-                    >
-                </li>
-            </ul>
+                    <figure class="shot">
+                        <img
+                            class="shot-dark"
+                            src="images/tree.png"
+                            width="1224"
+                            height="901"
+                            alt="Drasil in the dark theme: a folder shown as a radial tree, with Documents, Photos, Music and Projects as branches and their files as leaves, and a details panel for the selected video on the right."
+                        />
+                        <img
+                            class="shot-light"
+                            src="images/light.png"
+                            width="1224"
+                            height="901"
+                            alt="Drasil in the light theme: a folder shown as a radial tree of branches and leaves."
+                        />
+                        <figcaption>
+                            The tree view. Click a branch to open it; the
+                            details panel shows the selected file.
+                        </figcaption>
+                    </figure>
 
-            <footer>
-                Drasil is free and open source under the MIT license.
-            </footer>
+                    <div class="grid">
+                        <article class="card">
+                            <span class="icon" aria-hidden="true">
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <circle cx="12" cy="12" r="2.5" />
+                                    <circle cx="5" cy="5" r="1.5" />
+                                    <circle cx="19" cy="6" r="1.5" />
+                                    <circle cx="18" cy="19" r="1.5" />
+                                    <circle cx="5" cy="18" r="1.5" />
+                                    <path
+                                        d="m10.2 10.2-4.1-4.1M13.9 10.5l4-3.3M13.8 13.8l3.2 4M10.2 13.8l-4.1 3.2"
+                                    />
+                                </svg>
+                            </span>
+                            <h3>See the big picture</h3>
+                            <p>
+                                Large and deeply nested folders stand out at a
+                                glance. Folder sizes are worked out in the
+                                background.
+                            </p>
+                        </article>
+                        <article class="card">
+                            <span class="icon" aria-hidden="true">
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path
+                                        d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"
+                                    />
+                                    <path d="M12 11v5m-2.5-2.5h5" />
+                                </svg>
+                            </span>
+                            <h3>A real file manager</h3>
+                            <p>
+                                Move, copy, rename and delete in the tree.
+                                Nothing is overwritten without asking, and
+                                deleting goes to the Trash.
+                            </p>
+                        </article>
+                        <article class="card">
+                            <span class="icon" aria-hidden="true">
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <circle cx="11" cy="11" r="6.5" />
+                                    <path d="m20 20-4.4-4.4" />
+                                </svg>
+                            </span>
+                            <h3>Find anything</h3>
+                            <p>
+                                Search by name, filter by type, size or date,
+                                and highlight the largest or oldest files.
+                            </p>
+                        </article>
+                        <article class="card">
+                            <span class="icon" aria-hidden="true">
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <rect
+                                        x="3"
+                                        y="6"
+                                        width="18"
+                                        height="12"
+                                        rx="2"
+                                    />
+                                    <path
+                                        d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"
+                                    />
+                                </svg>
+                            </span>
+                            <h3>For everyone</h3>
+                            <p>
+                                Every action works from the keyboard, and a list
+                                view works with screen readers. Light and dark
+                                themes, and reduced motion.
+                            </p>
+                        </article>
+                        <article class="card">
+                            <span class="icon" aria-hidden="true">
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <rect
+                                        x="5"
+                                        y="11"
+                                        width="14"
+                                        height="9"
+                                        rx="2"
+                                    />
+                                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                                </svg>
+                            </span>
+                            <h3>Private</h3>
+                            <p>
+                                No account, no telemetry, no internet needed.
+                                Your files and their names never leave your
+                                computer.
+                            </p>
+                        </article>
+                        <article class="card">
+                            <span class="icon" aria-hidden="true">
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <rect
+                                        x="3"
+                                        y="4"
+                                        width="18"
+                                        height="12"
+                                        rx="2"
+                                    />
+                                    <path d="M8 20h8M12 16v4" />
+                                </svg>
+                            </span>
+                            <h3>Every desktop</h3>
+                            <p>
+                                Windows, macOS and Linux are equal first-class
+                                platforms, with the same features on each.
+                            </p>
+                        </article>
+                    </div>
+
+                    <div class="gallery">
+                        <figure>
+                            <img
+                                src="images/search.png"
+                                width="1224"
+                                height="901"
+                                loading="lazy"
+                                alt="Searching by name, with matching files highlighted in the tree."
+                            />
+                            <figcaption>Search and filters</figcaption>
+                        </figure>
+                        <figure>
+                            <img
+                                src="images/list-view.png"
+                                width="1224"
+                                height="901"
+                                loading="lazy"
+                                alt="The list view, an accessible table of the current folder."
+                            />
+                            <figcaption>
+                                List view for screen readers
+                            </figcaption>
+                        </figure>
+                        <figure>
+                            <img
+                                src="images/discover.png"
+                                width="1224"
+                                height="901"
+                                loading="lazy"
+                                alt="Discovering a drive, with folder sizes filling in as they are worked out."
+                            />
+                            <figcaption>
+                                Sizes worked out in the background
+                            </figcaption>
+                        </figure>
+                    </div>
+                </div>
+            </section>
+
+            <section class="block" id="privacy" aria-labelledby="p-title">
+                <div class="wrap privacy">
+                    <div>
+                        <h2 id="p-title">Your files stay on your computer</h2>
+                        <p class="section-lede">
+                            Drasil works fully offline. It never sends your
+                            files, their names or anything about them anywhere.
+                            The only network request it can make is an update
+                            check that you start yourself.
+                        </p>
+                        <p class="note">
+                            <a href="PRIVACY">Privacy details</a>
+                        </p>
+                    </div>
+                    <ul class="checks">
+                        <li>
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="m5 12.5 4.5 4.5L19 7.5" />
+                            </svg>
+                            No account and no sign-in
+                        </li>
+                        <li>
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="m5 12.5 4.5 4.5L19 7.5" />
+                            </svg>
+                            No telemetry or analytics
+                        </li>
+                        <li>
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="m5 12.5 4.5 4.5L19 7.5" />
+                            </svg>
+                            No internet needed to use it
+                        </li>
+                        <li>
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="m5 12.5 4.5 4.5L19 7.5" />
+                            </svg>
+                            No admin or root rights for normal use
+                        </li>
+                        <li>
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="m5 12.5 4.5 4.5L19 7.5" />
+                            </svg>
+                            This page makes no outside requests either
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="block" id="download" aria-labelledby="d-title">
+                <div class="wrap">
+                    <h2 id="d-title">Download</h2>
+                    <p class="section-lede">
+                        Free and open source. Each button opens the latest
+                        release, where every installer is listed.
+                    </p>
+                    <div class="downloads">
+                        <a
+                            class="dl"
+                            href="https://github.com/YassineBenZriouil/DRASIL/releases/latest"
+                        >
+                            <span class="os">
+                                <svg
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.5"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M3.5 5.8 10.5 4.8v6.7h-7zM12 4.6l8.5-1.1v8H12zM3.5 13h7v6.7l-7-1zM12 13h8.5v7.5L12 19.4z"
+                                    />
+                                </svg>
+                                <svg
+                                    class="arrow"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5"
+                                    />
+                                    <path d="M5 19h14" />
+                                </svg>
+                            </span>
+                            <strong>Windows</strong>
+                            <span>Windows 10 and 11 · .exe installer</span>
+                        </a>
+                        <a
+                            class="dl"
+                            href="https://github.com/YassineBenZriouil/DRASIL/releases/latest"
+                        >
+                            <span class="os">
+                                <svg
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.5"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M15.5 7.8c-1.4 0-2.2.8-3.5.8s-2-.8-3.4-.8C6.4 7.8 4.5 9.6 4.5 12.8c0 3.5 2.4 7.7 4.3 7.7 1.2 0 1.6-.7 3.2-.7s1.9.7 3.2.7c1.6 0 3-2.7 3.8-4.6-1.8-.8-2.6-2.3-2.6-4 0-1.5.8-2.7 2-3.4-.8-.5-1.8-.7-2.9-.7z"
+                                    />
+                                    <path
+                                        d="M12.3 7.3c0-2.1 1.4-3.6 3.2-3.8.1 2-1.3 3.7-3.2 3.8z"
+                                    />
+                                </svg>
+                                <svg
+                                    class="arrow"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5"
+                                    />
+                                    <path d="M5 19h14" />
+                                </svg>
+                            </span>
+                            <strong>macOS</strong>
+                            <span
+                                >macOS 12 or later · Apple silicon or Intel ·
+                                .dmg</span
+                            >
+                        </a>
+                        <a
+                            class="dl"
+                            href="https://github.com/YassineBenZriouil/DRASIL/releases/latest"
+                        >
+                            <span class="os">
+                                <svg
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.5"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <rect
+                                        x="3"
+                                        y="4"
+                                        width="18"
+                                        height="16"
+                                        rx="2"
+                                    />
+                                    <path d="m7 9 3 3-3 3M12 15h5" />
+                                </svg>
+                                <svg
+                                    class="arrow"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5"
+                                    />
+                                    <path d="M5 19h14" />
+                                </svg>
+                            </span>
+                            <strong>Linux</strong>
+                            <span>.AppImage, .deb or .rpm</span>
+                        </a>
+                    </div>
+                    <p class="note">
+                        Drasil is free and open source under the MIT license.
+                    </p>
+                </div>
+            </section>
+
+            <section class="block" id="help" aria-labelledby="h-title">
+                <div class="wrap">
+                    <h2 id="h-title">Help</h2>
+                    <ul class="help">
+                        <li>
+                            <a href="USER-GUIDE">
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"
+                                    />
+                                </svg>
+                                User guide
+                            </a>
+                        </li>
+                        <li>
+                            <a
+                                href="https://github.com/YassineBenZriouil/DRASIL/issues/new?labels=bug"
+                            >
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <circle cx="12" cy="12" r="8.5" />
+                                    <path d="M12 7.5v5.5M12 16.5h.01" />
+                                </svg>
+                                Report a bug
+                            </a>
+                        </li>
+                        <li>
+                            <a
+                                href="https://github.com/YassineBenZriouil/DRASIL"
+                            >
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4" />
+                                </svg>
+                                Source code
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </section>
         </main>
+
+        <footer>
+            <div class="wrap">
+                <p>Drasil · MIT license</p>
+                <p>
+                    Made by
+                    <a href="https://ybz.vercel.app">Yassine Ben Zriouil</a>
+                </p>
+            </div>
+        </footer>
+
+        <script>
+            // Theme control: Dark / Light / Auto in localStorage.theme.
+            (function () {
+                var root = document.documentElement;
+                var mq = matchMedia('(prefers-color-scheme: light)');
+                var buttons = document.querySelectorAll(
+                    '.segmented [data-theme]'
+                );
+                function stored() {
+                    try {
+                        var t = localStorage.getItem('theme');
+                        return t === 'light' || t === 'dark' ? t : 'auto';
+                    } catch (e) {
+                        return 'auto';
+                    }
+                }
+                function apply(t) {
+                    root.classList.remove('light', 'dark');
+                    if (t !== 'auto') root.classList.add(t);
+                    var light = t === 'light' || (t === 'auto' && mq.matches);
+                    var m = document.querySelector('meta[name="theme-color"]');
+                    if (m)
+                        m.setAttribute(
+                            'content',
+                            light ? '#f5f5f7' : '#000000'
+                        );
+                    buttons.forEach(function (b) {
+                        var on = b.dataset.theme === t;
+                        b.setAttribute('aria-checked', on ? 'true' : 'false');
+                        b.tabIndex = on ? 0 : -1;
+                    });
+                    document.dispatchEvent(new Event('themechange'));
+                }
+                function choose(t) {
+                    try {
+                        localStorage.setItem('theme', t);
+                    } catch (e) {}
+                    apply(t);
+                }
+                buttons.forEach(function (b, i) {
+                    b.addEventListener('click', function () {
+                        choose(b.dataset.theme);
+                    });
+                    b.addEventListener('keydown', function (e) {
+                        var d =
+                            e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                                ? 1
+                                : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                                  ? -1
+                                  : 0;
+                        if (!d) return;
+                        e.preventDefault();
+                        var next =
+                            buttons[(i + d + buttons.length) % buttons.length];
+                        choose(next.dataset.theme);
+                        next.focus();
+                    });
+                });
+                mq.addEventListener('change', function () {
+                    if (stored() === 'auto') apply('auto');
+                });
+                apply(stored());
+            })();
+        </script>
+        <script>
+            /*
+             * Hero background: "Threads" from React Bits (reactbits.dev, MIT,
+             * by David Haz), ported from its WebGL shader to a small Canvas 2D
+             * loop. Here the threads rise from one trunk and fan out like the
+             * branches of a tree, swaying on smooth noise. Monochrome: the
+             * colour is read from the page's --c-text-* tokens. Static frame
+             * under prefers-reduced-motion; paused when the tab is hidden or
+             * the hero is off screen; capped at about 30 fps.
+             */
+            (function () {
+                var canvas = document.getElementById('threads');
+                if (!canvas || !canvas.getContext) return;
+                var ctx = canvas.getContext('2d');
+                var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+                var LIMBS = 7;
+                var TWIGS = 4;
+                var LINES = LIMBS * TWIGS;
+                var STEPS = 48;
+                var w = 0;
+                var h = 0;
+                var dpr = 1;
+                var stroke = '#ffffff';
+                var raf = 0;
+                var last = 0;
+                var t0 = performance.now();
+                var visible = true;
+
+                // 1D value noise (smoothstep between hashed lattice points).
+                function hash(n) {
+                    var s = Math.sin(n * 127.1) * 43758.5453;
+                    return s - Math.floor(s);
+                }
+                function noise(x) {
+                    var i = Math.floor(x);
+                    var f = x - i;
+                    var u = f * f * (3 - 2 * f);
+                    return hash(i) * (1 - u) + hash(i + 1) * u - 0.5;
+                }
+
+                function ease(x) {
+                    x = Math.max(0, Math.min(1, x));
+                    return x * x * (3 - 2 * x);
+                }
+
+                function readColours() {
+                    var cs = getComputedStyle(document.documentElement);
+                    stroke = cs.getPropertyValue('--c-text-1').trim() || '#fff';
+                }
+
+                function resize() {
+                    var r = canvas.getBoundingClientRect();
+                    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+                    w = Math.max(1, r.width);
+                    h = Math.max(1, r.height);
+                    canvas.width = Math.round(w * dpr);
+                    canvas.height = Math.round(h * dpr);
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+
+                function draw(t) {
+                    ctx.clearRect(0, 0, w, h);
+                    ctx.strokeStyle = stroke;
+                    ctx.lineWidth = 1;
+                    var narrow = w < 768;
+                    // Trunk sits low and to the right, away from the text.
+                    var baseX = narrow ? w * 0.78 : w * 0.76;
+                    var baseY = h + 8;
+                    var height = h * (narrow ? 0.8 : 0.86);
+                    var spread = narrow ? w * 0.4 : Math.min(w * 0.28, 400);
+                    var tips = [];
+                    for (var i = 0; i < LINES; i++) {
+                        // Each thread belongs to a limb (g) and is one twig
+                        // (j) on it: one trunk, then limbs, then twigs.
+                        var g = Math.floor(i / TWIGS);
+                        var j = i % TWIGS;
+                        var limb = (g / (LIMBS - 1)) * 2 - 1;
+                        var twig = (j / (TWIGS - 1)) * 2 - 1;
+                        ctx.globalAlpha =
+                            (narrow ? 0.08 : 0.2) * (1 - Math.abs(limb) * 0.4);
+                        ctx.beginPath();
+                        var x = 0;
+                        var y = 0;
+                        for (var s = 0; s <= STEPS; s++) {
+                            var k = s / STEPS;
+                            var a = ease((k - 0.12) / 0.88);
+                            var b = ease((k - 0.55) / 0.45);
+                            var sway =
+                                noise(k * 1.6 + g * 0.9 + t * 0.16) *
+                                    a *
+                                    spread *
+                                    0.35 +
+                                noise(k * 3 + i * 0.7 + t * 0.3) *
+                                    b *
+                                    spread *
+                                    0.08;
+                            x =
+                                baseX +
+                                spread * (limb * a * 0.85 + twig * b * 0.22) +
+                                sway;
+                            y =
+                                baseY -
+                                k *
+                                    height *
+                                    (1 - Math.abs(limb) * 0.25) *
+                                    (0.88 + hash(i + 9) * 0.2) +
+                                noise(g * 1.3 + t * 0.12) * a * 30;
+                            if (s === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.stroke();
+                        tips.push(x, y);
+                    }
+                    // Leaves at the twig ends.
+                    ctx.fillStyle = stroke;
+                    ctx.globalAlpha = narrow ? 0.16 : 0.4;
+                    ctx.beginPath();
+                    for (var q = 0; q < tips.length; q += 2) {
+                        ctx.moveTo(tips[q] + 2, tips[q + 1]);
+                        ctx.arc(tips[q], tips[q + 1], 2, 0, Math.PI * 2);
+                    }
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+
+                function frame(now) {
+                    raf = 0;
+                    if (!visible || document.hidden || reduce.matches) return;
+                    if (now - last >= 33) {
+                        last = now;
+                        draw((now - t0) / 1000);
+                    }
+                    raf = requestAnimationFrame(frame);
+                }
+
+                function start() {
+                    if (reduce.matches) {
+                        draw(4);
+                        return;
+                    }
+                    if (!raf) raf = requestAnimationFrame(frame);
+                }
+
+                function redraw() {
+                    resize();
+                    draw(reduce.matches ? 4 : (performance.now() - t0) / 1000);
+                    start();
+                }
+
+                readColours();
+                redraw();
+
+                window.addEventListener('resize', redraw);
+                document.addEventListener('visibilitychange', start);
+                reduce.addEventListener('change', start);
+                document.addEventListener('themechange', function () {
+                    readColours();
+                    draw(reduce.matches ? 4 : (performance.now() - t0) / 1000);
+                });
+                matchMedia('(prefers-color-scheme: light)').addEventListener(
+                    'change',
+                    function () {
+                        readColours();
+                        draw(4);
+                        start();
+                    }
+                );
+                if ('IntersectionObserver' in window) {
+                    new IntersectionObserver(function (entries) {
+                        visible = entries[0].isIntersecting;
+                        start();
+                    }).observe(canvas);
+                }
+            })();
+        </script>
     </body>
 </html>
