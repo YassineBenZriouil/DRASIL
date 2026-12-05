@@ -343,7 +343,7 @@ src/
   shared/               types, settings schema and path helpers used by both sides
 scripts/                make-icon.ts, make-test-tree.ts
 build/                  app icon
-docs/                   user guide, privacy, technical notes, releasing, landing page
+docs/                   user guide, privacy, technical notes, releasing, README media
 docs/media/             README screenshots and demo
 ```
 

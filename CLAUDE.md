@@ -13,14 +13,14 @@ Drasil is an offline, cross-platform (Windows, macOS, Linux as equal first-class
 - Markdown files use uppercase names (`TECHNICAL.md`, `USER-GUIDE.md`).
 - The **YBZ Design System** is the source of truth for UI: black, white and greys; `#ff3b30` only for errors and destructive actions; no accent colours, gradients, shadows or glows; the system font stack only; outline SVG icons. File categories are told apart by grey **and** shape, never by colour alone.
 - Never put an email address anywhere (code, docs, `package.json`).
-- Never add GitHub or repository links to the app UI. The website (`docs/index.html`) and `README.md` may link to GitHub.
+- Never add GitHub or repository links to the app UI. `README.md` and the website (private repo `DRASIL-Landing`) may link to GitHub.
 
 ## Docs
 
 - `docs/NON-TECHNICAL.md` — product vision and UX spec. Read it before designing features.
 - `docs/TECHNICAL.md` — stack, engine design, file-operation safety rules and their reasons. Update it when a technical decision is made.
 - `docs/PHASES.md` — the 10-phase roadmap; all phases are complete.
-- `docs/USER-GUIDE.md`, `docs/PRIVACY.md`, `docs/RELEASING.md` (signing and publishing), `docs/index.html` (landing page).
+- `docs/USER-GUIDE.md`, `docs/PRIVACY.md`, `docs/RELEASING.md` (signing and publishing). The landing page lives in the private repo `DRASIL-Landing`, not here.
 
 ## Commands
 
