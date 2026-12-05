@@ -3,6 +3,7 @@ import type { Location } from '../shared/fs-types';
 import type { Settings } from '../shared/settings';
 import { comboOf, displayCombo, type Keymap } from './keys';
 import { formatSize } from './ops';
+import { checkField, segmented, selectControl, settingRow } from './controls';
 
 const api = window.drasil;
 
@@ -33,32 +34,20 @@ function selectRow<T extends string | number>(
     options: [string, T][],
     value: T,
     onChange: (v: T) => void
-): HTMLLabelElement {
-    const l = h('label');
-    const s = h('select');
-    options.forEach(([text], i) => s.append(new Option(text, String(i))));
-    s.selectedIndex = Math.max(
-        0,
-        options.findIndex(([, v]) => v === value)
-    );
-    s.addEventListener('change', () => onChange(options[s.selectedIndex]![1]));
-    l.append(label, s);
-    return l;
+): HTMLElement {
+    return settingRow(label, selectControl(options, value, onChange).wrap);
 }
 
-function checkRow(
+function segmentedRow<T extends string>(
     label: string,
-    checked: boolean,
-    onChange: (v: boolean) => void
-): HTMLLabelElement {
-    const l = h('label', undefined, 'check');
-    const c = h('input');
-    c.type = 'checkbox';
-    c.checked = checked;
-    c.addEventListener('change', () => onChange(c.checked));
-    l.append(c, ' ', label);
-    return l;
+    options: [string, T][],
+    value: T,
+    onChange: (v: T) => void
+): HTMLElement {
+    return settingRow(label, segmented(label, options, value, onChange));
 }
+
+const checkRow = checkField;
 
 export class SettingsUI {
     private dialog = document.getElementById('settings') as HTMLDialogElement;
@@ -114,22 +103,22 @@ export class SettingsUI {
         section(
             'appearance',
             'Appearance',
-            selectRow(
+            segmentedRow(
                 'Theme',
                 [
-                    ['Follow the system', 'system'],
                     ['Dark', 'dark'],
                     ['Light', 'light'],
+                    ['Auto', 'system'],
                 ],
                 s.theme,
                 (theme) => void save({ theme })
             ),
-            selectRow(
+            segmentedRow(
                 'Animation',
                 [
-                    ['Follow the system', 'system'],
                     ['Full', 'full'],
-                    ['Reduced (no motion)', 'reduced'],
+                    ['Reduced', 'reduced'],
+                    ['Auto', 'system'],
                 ],
                 s.motion,
                 (motion) => void save({ motion })
@@ -154,12 +143,12 @@ export class SettingsUI {
         section(
             'layout',
             'Layout',
-            selectRow(
+            segmentedRow(
                 'View',
                 [
                     ['Tree', 'tree'],
-                    ['Tree and list', 'both'],
-                    ['List only', 'list'],
+                    ['Tree + list', 'both'],
+                    ['List', 'list'],
                 ],
                 s.layout,
                 (layout) => void save({ layout })
@@ -213,7 +202,7 @@ export class SettingsUI {
                     excludes: s.excludes.filter((p) => p !== path),
                 });
             });
-            li.append(h('span', path), ' ', remove);
+            li.append(h('span', path), remove);
             list.append(li);
         }
         if (!s.excludes.length)
@@ -344,7 +333,7 @@ export class SettingsUI {
                 saveAndRebuild({ keys: keymap.saved });
             });
             const actions = h('td');
-            actions.append(change, ' ', reset);
+            actions.append(change, document.createTextNode(' '), reset);
             tr.append(h('th', cmd.label), td, actions);
             table.append(tr);
         }
@@ -378,27 +367,13 @@ export class SettingsUI {
 
         // About and updates
         const about = await api.appInfo();
-        const link = (
-            label: string,
-            kind: Parameters<typeof api.openLink>[0]
-        ): HTMLButtonElement => {
-            const b = h('button', label);
-            b.addEventListener('click', () => api.openLink(kind));
-            return b;
-        };
         const check = h('button', 'Check for updates…');
         check.addEventListener('click', () => api.checkForUpdates());
         const logs = h('button', 'Open the log folder');
         logs.addEventListener('click', () => api.openLogFolder());
         const links = h('div', undefined, 'inline');
-        links.append(
-            check,
-            link('User guide', 'guide'),
-            link('Privacy', 'privacy'),
-            link('Report a bug', 'bug'),
-            link('Download page', 'download'),
-            logs
-        );
+        // No repository links in the app (YBZ product rule); help lives in the docs.
+        links.append(check, logs);
         section(
             'about',
             'About',
@@ -418,7 +393,7 @@ export class SettingsUI {
             links,
             h(
                 'p',
-                'Links open in your web browser. Bug reports include only the version and system you’re on; you choose what else to share. The log folder holds a local error log you can attach.',
+                'The log folder holds a local error log you can attach to a bug report.',
                 'hint-inline'
             )
         );

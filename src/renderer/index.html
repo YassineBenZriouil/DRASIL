@@ -4,68 +4,130 @@
         <meta charset="UTF-8" />
         <meta
             http-equiv="Content-Security-Policy"
-            content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ws://localhost:*"
+            content="default-src 'self'; script-src 'self' 'sha256-5pQIyFCYpS9rNf/LKKWaOC2pAC9Y7LsnKJcHHOXOaSE='; style-src 'self'; img-src 'self' data:; connect-src 'self' ws://localhost:*"
         />
         <title>Drasil</title>
+        <!-- Applies the YBZ theme class before the first paint (no flash of the wrong theme).
+             Its sha256 is allowed in the CSP above; recompute it if this script changes. -->
+        <script>
+            (function () {
+                var t = null;
+                try {
+                    t = localStorage.getItem('theme');
+                } catch (e) {}
+                if (t !== 'dark' && t !== 'light')
+                    t = matchMedia('(prefers-color-scheme: light)').matches
+                        ? 'light'
+                        : 'dark';
+                if (t === 'light')
+                    document.documentElement.classList.add('light');
+            })();
+        </script>
         <link rel="stylesheet" href="./style.css" />
     </head>
     <body data-layout="tree">
         <button id="skip" class="skip-link">Skip to files</button>
-        <header>
-            <h1>Drasil</h1>
+        <header class="bar">
+            <h1 class="app-title">Drasil</h1>
             <div class="group" role="toolbar" aria-label="History">
-                <button id="back" title="Back (Alt+Left)" disabled>
-                    ← Back
+                <button
+                    id="back"
+                    class="icon-btn"
+                    aria-label="Back"
+                    title="Back (Alt+Left)"
+                    disabled
+                >
+                    <span data-icon="back"></span>
                 </button>
-                <button id="forward" title="Forward (Alt+Right)" disabled>
-                    Forward →
+                <button
+                    id="forward"
+                    class="icon-btn"
+                    aria-label="Forward"
+                    title="Forward (Alt+Right)"
+                    disabled
+                >
+                    <span data-icon="forward"></span>
                 </button>
-                <button id="up" title="Parent folder (Alt+Up)" disabled>
-                    ↑ Up
+                <button
+                    id="up"
+                    class="icon-btn"
+                    aria-label="Parent folder"
+                    title="Parent folder (Alt+Up)"
+                    disabled
+                >
+                    <span data-icon="up"></span>
                 </button>
             </div>
             <nav id="locations" aria-label="Locations"></nav>
-            <input
-                id="search"
-                type="search"
-                placeholder="Search"
-                aria-label="Search names in the current location (Ctrl+F)"
-                aria-controls="search-panel"
-                disabled
-            />
-            <button
-                id="toggle-filters"
-                title="Filters, sorting and highlights"
-                aria-pressed="false"
-                aria-controls="filters-panel"
-            >
-                Filters
-            </button>
+            <div class="search-field">
+                <span data-icon="search" data-size="14"></span>
+                <input
+                    id="search"
+                    type="search"
+                    placeholder="Search"
+                    aria-label="Search names in the current location (Ctrl+F)"
+                    aria-controls="search-panel"
+                    spellcheck="false"
+                    disabled
+                />
+            </div>
             <div class="group end" role="toolbar" aria-label="View">
-                <button id="fit" title="See the whole tree (Home)">
-                    Overview
+                <button
+                    id="toggle-filters"
+                    class="ghost-btn"
+                    aria-label="Filters"
+                    title="Filters, sorting and highlights (Ctrl+Shift+F)"
+                    aria-pressed="false"
+                    aria-controls="filters-panel"
+                >
+                    <span data-icon="filter"></span>
+                    <span class="label">Filters</span>
                 </button>
-                <button id="locate" title="Center on the selection (C)">
-                    Locate
+                <span class="divider-v" aria-hidden="true"></span>
+                <button
+                    id="fit"
+                    class="icon-btn"
+                    aria-label="Overview"
+                    title="See the whole tree (Home)"
+                >
+                    <span data-icon="overview"></span>
                 </button>
                 <button
-                    id="toggle-inspector"
-                    title="Show or hide details (I)"
-                    aria-pressed="true"
-                    aria-controls="inspector"
+                    id="locate"
+                    class="icon-btn"
+                    aria-label="Locate"
+                    title="Center on the selection (C)"
                 >
-                    Details
+                    <span data-icon="locate"></span>
                 </button>
                 <button
                     id="toggle-list"
+                    class="icon-btn"
+                    aria-label="List view"
                     title="Show or hide the list view (L)"
                     aria-pressed="false"
                     aria-controls="listview"
                 >
-                    List
+                    <span data-icon="list"></span>
                 </button>
-                <button id="open-settings" title="Settings (Ctrl+,)">
-                    Settings
+                <button
+                    id="toggle-inspector"
+                    class="icon-btn"
+                    aria-label="Details"
+                    title="Show or hide details (I)"
+                    aria-pressed="true"
+                    aria-controls="inspector"
+                >
+                    <span data-icon="details"></span>
+                </button>
+                <span class="divider-v" aria-hidden="true"></span>
+                <button
+                    id="open-settings"
+                    class="icon-btn"
+                    aria-label="Settings"
+                    title="Settings (Ctrl+,)"
+                >
+                    <span data-icon="settings"></span>
                 </button>
             </div>
         </header>
@@ -107,30 +169,53 @@
                     aria-label="Filters and sorting"
                     hidden
                 ></section>
-                <p id="hint" class="hint">
-                    Choose a location to start exploring.
-                </p>
+                <div id="hint" class="empty-stage">
+                    <canvas id="idle-effect" aria-hidden="true"></canvas>
+                    <div class="empty-copy">
+                        <p class="empty-title">
+                            Choose a location to start exploring.
+                        </p>
+                        <p class="empty-sub">
+                            Folders grow as branches and files as leaves. Only
+                            the place you pick is read.
+                        </p>
+                        <button
+                            id="choose-location"
+                            type="button"
+                            class="btn-primary"
+                        >
+                            Choose a location…
+                        </button>
+                    </div>
+                </div>
             </div>
             <aside id="inspector" aria-label="Details">
                 <p class="hint-inline">Select a file or folder.</p>
             </aside>
         </main>
         <div id="notices" role="status" aria-live="polite"></div>
-        <footer>
+        <footer class="bar-bottom">
             <div id="status"></div>
             <div id="ops"></div>
             <div id="filter-status" role="status"></div>
             <div id="activity"></div>
-            <div class="legend" aria-label="Folder shapes">
-                <span>◌ not scanned</span>
-                <span>○ empty</span>
-                <span>● opened</span>
-                <span>◉ closed</span>
-                <span>◐ partial</span>
-                <span>⊗ no access</span>
-                <span>△ error</span>
-            </div>
+            <button
+                id="toggle-legend"
+                class="footer-btn"
+                aria-expanded="false"
+                aria-controls="legend"
+                title="What the shapes on the tree mean"
+            >
+                <span data-icon="legend" data-size="14"></span>
+                <span>Legend</span>
+            </button>
         </footer>
+        <section
+            id="legend"
+            class="legend-pop"
+            aria-label="Legend"
+            hidden
+        ></section>
         <div id="announce" class="sr-only" aria-live="polite"></div>
         <dialog id="dialog"></dialog>
         <dialog id="settings"></dialog>

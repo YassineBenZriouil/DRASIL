@@ -1,6 +1,8 @@
 // First-launch welcome and location picker (also used when the last location is gone),
 // plus a small dismissible card of getting-around tips. No tutorial to click through.
 import type { Location } from '../shared/fs-types';
+import { icon } from './icons';
+import { Threads } from './reactbits/Threads/threads';
 
 const dialog = document.getElementById('welcome') as HTMLDialogElement;
 const tips = document.getElementById('tips')!;
@@ -14,6 +16,15 @@ function h<K extends keyof HTMLElementTagNameMap>(
     if (text) e.textContent = text;
     if (className) e.className = className;
     return e;
+}
+
+// The first-launch hero (React Bits "Threads"). It runs only while the welcome dialog is open.
+let hero: Threads | null = null;
+let reducedMotion = (): boolean => false;
+
+export function setWelcomeMotion(reduced: () => boolean): void {
+    reducedMotion = reduced;
+    hero?.redraw();
 }
 
 // Resolves to the chosen folder, or null if dismissed.
@@ -32,7 +43,8 @@ export function chooseLocation(
             parts.push(
                 h(
                     'p',
-                    'Drasil shows your files as a living tree: folders are branches and files are leaves. Zoom out to see the whole shape, zoom in for the details, and manage your files right in the tree.'
+                    'Drasil shows your files as a living tree: folders are branches and files are leaves. Zoom out to see the whole shape, zoom in for the details, and manage your files right in the tree.',
+                    'lead'
                 )
             );
         if (opts.message) parts.push(h('p', opts.message, 'message'));
@@ -42,6 +54,14 @@ export function chooseLocation(
             dialog.close();
             resolve(path);
         };
+        dialog.addEventListener(
+            'close',
+            () => {
+                hero?.destroy();
+                hero = null;
+            },
+            { once: true }
+        );
         for (const [heading, kind] of [
             ['Places', 'place'],
             ['Drives', 'drive'],
@@ -53,10 +73,14 @@ export function chooseLocation(
             group.setAttribute('aria-label', heading);
             for (const loc of items) {
                 const b = h('button');
-                b.append(
+                b.type = 'button';
+                b.title = loc.path;
+                const text = h('span', undefined, 'text');
+                text.append(
                     h('span', loc.name, 'name'),
                     h('span', loc.path, 'where')
                 );
+                b.append(icon(kind === 'drive' ? 'drive' : 'folder'), text);
                 b.addEventListener('click', () => finish(loc.path));
                 group.append(b);
             }
@@ -67,19 +91,41 @@ export function chooseLocation(
                 h(
                     'p',
                     'Only the place you pick is read, a little at a time. Everything stays on this computer: Drasil never sends file names or anything else over the internet.',
-                    'hint-inline'
+                    'hint-inline privacy'
                 )
             );
         const later = h('button', opts.first ? 'Not now' : 'Cancel');
+        later.type = 'button';
         later.addEventListener('click', () => finish(null));
         const foot = h('div', undefined, 'buttons');
         foot.append(later);
         parts.push(foot);
 
+        const body = h('div', undefined, 'welcome-body');
+        body.append(...parts);
+        const children: HTMLElement[] = [body];
+        let canvas: HTMLCanvasElement | null = null;
+        if (opts.first) {
+            const heroBox = h('div', undefined, 'welcome-hero');
+            heroBox.setAttribute('aria-hidden', 'true');
+            canvas = h('canvas');
+            heroBox.append(canvas);
+            children.unshift(heroBox);
+        }
         dialog.setAttribute('aria-labelledby', 'welcome-title');
-        dialog.replaceChildren(...parts);
+        dialog.replaceChildren(...children);
         dialog.addEventListener('cancel', () => resolve(null), { once: true });
         dialog.showModal();
+        if (canvas) {
+            hero?.destroy();
+            hero = new Threads(canvas, {
+                amplitude: 2.6,
+                distance: 0,
+                enableMouseInteraction: true,
+                reducedMotion: () => reducedMotion(),
+            });
+            hero.play();
+        }
         dialog.querySelector<HTMLButtonElement>('.choices button')?.focus();
     });
 }
@@ -90,6 +136,7 @@ export function isWelcomeOpen(): boolean {
 
 export function showTips(onDismiss: () => void): void {
     const close = h('button', 'Got it');
+    close.type = 'button';
     close.addEventListener('click', () => {
         tips.hidden = true;
         onDismiss();

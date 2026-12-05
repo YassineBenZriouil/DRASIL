@@ -22,17 +22,6 @@ const BY_EXT = new Map<string, FileCategory>();
 for (const [cat, exts] of Object.entries(EXTENSIONS))
     for (const ext of exts.split(' ')) BY_EXT.set(ext, cat as FileCategory);
 
-export const CATEGORY_COLOR: Record<FileCategory, string> = {
-    image: '#c792ea',
-    video: '#f78c6c',
-    audio: '#ffcb6b',
-    document: '#82aaff',
-    archive: '#d4a373',
-    code: '#89ddff',
-    app: '#ff5370',
-    other: '#9aa7a1',
-};
-
 export const CATEGORY_NAME: Record<FileCategory, string> = {
     image: 'image',
     video: 'video',

@@ -11,6 +11,7 @@ import type {
 import { nameProblem } from '../shared/names';
 import { baseName, parentPath } from '../shared/paths';
 import { showDialog } from './dialog';
+import { icon } from './icons';
 import type { Tree, TreeNode } from './model';
 import type { TreeView } from './view';
 
@@ -457,6 +458,7 @@ export class Ops {
     notify(text: string, details: string[] = [], important = false): void {
         const box = document.createElement('div');
         box.className = important ? 'notice important' : 'notice';
+        box.append(icon(important ? 'alert' : 'info'));
         const p = document.createElement('p');
         p.textContent = text;
         box.append(p);
@@ -470,6 +472,7 @@ export class Ops {
             box.append(ul);
         }
         const close = document.createElement('button');
+        close.type = 'button';
         close.textContent = 'Dismiss';
         close.addEventListener('click', () => box.remove());
         box.append(close);

@@ -1,0 +1,73 @@
+/* Drasil extension of the YBZ Design System.
+   ybz-tokens.css is a verbatim copy of YBZ dist/css/tokens.css; everything Drasil adds lives here,
+   prefixed --drasil-, and maps onto YBZ roles wherever one exists. This is the only file in the
+   renderer allowed to hold literal colour values. The canvas (view.ts) and the two React Bits
+   effects read these tokens and re-read them when the theme changes.
+
+   Contrast (WCAG 2.2 AA, 1.4.11 non-text 3:1) was checked against --ybz-color-bg-page in both
+   themes for every token that marks meaning on the tree: folder states, category inks, selection,
+   search and highlight rings. Branch lines and cluster bands are connectors; the nodes and the
+   cluster label carry the meaning. */
+
+:root {
+    color-scheme: dark;
+
+    /* Tree stage */
+    --drasil-stage-bg: var(--ybz-color-bg-page);
+    --drasil-branch: #5c5c5c; /* 3.1:1 on black */
+    --drasil-cluster: #2e2e2e;
+    --drasil-folder: var(--ybz-color-text-primary);
+    --drasil-folder-dim: var(--ybz-color-text-muted);
+    --drasil-attention: var(--ybz-color-text-secondary);
+    --drasil-error: var(--ybz-color-error-border);
+    --drasil-label: var(--ybz-color-text-primary);
+    --drasil-label-muted: var(--ybz-color-text-muted);
+    --drasil-select: var(--ybz-color-focus-ring);
+    --drasil-hover: var(--ybz-color-text-muted);
+    --drasil-match: var(--ybz-color-text-primary);
+    --drasil-top: var(--ybz-color-text-secondary);
+    --drasil-tag-bg: var(--ybz-color-surface-chrome);
+    --drasil-tag-border: var(--ybz-color-border-input);
+
+    /* File categories: four inks, always paired with a distinct shape (see glyphs.ts),
+       so a category is never told apart by grey level alone. */
+    --drasil-ink-1: #ffffff; /* 21:1 */
+    --drasil-ink-2: #c7c7c7; /* 12.4:1 */
+    --drasil-ink-3: #9a9a9a; /* 7.4:1 */
+    --drasil-ink-4: #6e6e6e; /* 4.1:1 */
+
+    /* React Bits effects (welcome hero, idle stage) */
+    --drasil-effect-line: var(--ybz-color-text-primary);
+    --drasil-effect-dot: var(--ybz-color-border-input);
+    --drasil-effect-dot-active: var(--ybz-color-text-primary);
+
+    /* Layout */
+    --drasil-bar-height: 52px;
+    --drasil-crumbs-height: 36px;
+    --drasil-inspector-width: 300px;
+    --drasil-list-width: 340px;
+    --drasil-row-height: 28px;
+    --drasil-panel-width: 320px;
+    --drasil-icon-button: 32px;
+}
+
+:root.light {
+    color-scheme: light;
+    --drasil-branch: #86868b; /* 3.3:1 on #f5f5f7 */
+    --drasil-cluster: #dcdce0;
+    --drasil-ink-1: #1d1d1f; /* 15.5:1 */
+    --drasil-ink-2: #48484a; /* 8.4:1 */
+    --drasil-ink-3: #6e6e73; /* 4.7:1 */
+    --drasil-ink-4: #86868b; /* 3.3:1 */
+}
+
+:root {
+    --drasil-cat-document: var(--drasil-ink-1);
+    --drasil-cat-image: var(--drasil-ink-2);
+    --drasil-cat-video: var(--drasil-ink-1);
+    --drasil-cat-audio: var(--drasil-ink-2);
+    --drasil-cat-archive: var(--drasil-ink-3);
+    --drasil-cat-code: var(--drasil-ink-3);
+    --drasil-cat-app: var(--drasil-ink-1);
+    --drasil-cat-other: var(--drasil-ink-4);
+}

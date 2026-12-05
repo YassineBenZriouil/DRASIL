@@ -13,6 +13,9 @@ import { CATEGORY_NAME, type FileCategory } from './filetypes';
 import type { Tree, TreeNode } from './model';
 import { formatSize } from './ops';
 import type { TreeView } from './view';
+import { checkField, selectField } from './controls';
+import { categorySvg } from './glyphs';
+import { icon } from './icons';
 
 const TOP_COUNT = 10;
 const SIZE_STEPS: [string, number][] = [
@@ -41,36 +44,8 @@ const HIGHLIGHTS: [string, Highlight][] = [
     ['Oldest files', 'oldestFiles'],
 ];
 
-function select<T extends string | number>(
-    label: string,
-    options: [string, T][],
-    value: T,
-    onChange: (v: T) => void
-): HTMLLabelElement {
-    const l = document.createElement('label');
-    l.append(label);
-    const s = document.createElement('select');
-    options.forEach(([text], i) => s.append(new Option(text, String(i))));
-    s.selectedIndex = options.findIndex(([, v]) => v === value);
-    s.addEventListener('change', () => onChange(options[s.selectedIndex]![1]));
-    l.append(s);
-    return l;
-}
-
-function checkbox(
-    label: string,
-    checked: boolean,
-    onChange: (v: boolean) => void
-): HTMLLabelElement {
-    const l = document.createElement('label');
-    l.className = 'check';
-    const c = document.createElement('input');
-    c.type = 'checkbox';
-    c.checked = checked;
-    c.addEventListener('change', () => onChange(c.checked));
-    l.append(c, ' ', label);
-    return l;
-}
+const select = selectField;
+const checkbox = checkField;
 
 export class FilterPanel {
     filter: Filter = defaultFilter();
@@ -211,12 +186,13 @@ export class FilterPanel {
         }
         const n = this.view.filteredOut;
         const text = document.createElement('span');
+        text.className = 'filter-text';
         // Only loaded items can be counted; unopened folders may hide more.
         text.textContent = `Filters on: ${n.toLocaleString()} loaded item${n === 1 ? '' : 's'} hidden (not deleted)`;
         const clear = document.createElement('button');
         clear.textContent = 'Clear filters';
         clear.addEventListener('click', () => this.clear());
-        this.statusEl.replaceChildren(text, ' ', clear);
+        this.statusEl.replaceChildren(icon('filter', 14), text, clear);
     }
 
     private build(): void {
@@ -237,12 +213,21 @@ export class FilterPanel {
         const types = document.createElement('fieldset');
         const legend = document.createElement('legend');
         legend.textContent = 'File types (none ticked = all)';
-        types.append(legend);
+        const grid = document.createElement('div');
+        grid.className = 'types';
+        types.append(legend, grid);
         for (const cat of Object.keys(CATEGORY_NAME) as FileCategory[]) {
             const name = CATEGORY_NAME[cat];
-            types.append(
+            grid.append(
                 checkbox(
-                    name.charAt(0).toUpperCase() + name.slice(1) + 's',
+                    [
+                        categorySvg(cat),
+                        cat === 'other'
+                            ? 'Other files'
+                            : name.charAt(0).toUpperCase() +
+                              name.slice(1) +
+                              's',
+                    ],
                     f.types.has(cat),
                     (on) => {
                         const next = new Set(this.filter.types);
@@ -255,6 +240,7 @@ export class FilterPanel {
         }
 
         const clear = document.createElement('button');
+        clear.type = 'button';
         clear.textContent = 'Clear filters';
         clear.addEventListener('click', () => this.clear());
 

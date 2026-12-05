@@ -12,7 +12,19 @@ import { Ops } from './ops';
 import { Search } from './search';
 import { SettingsUI } from './settingsui';
 import { TreeView } from './view';
-import { chooseLocation, isWelcomeOpen, showTips } from './welcome';
+import {
+    chooseLocation,
+    isWelcomeOpen,
+    setWelcomeMotion,
+    showTips,
+} from './welcome';
+import { categorySvg, folderSvg, type FolderGlyph } from './glyphs';
+import { hydrateIcons, icon, iconButton, type IconName } from './icons';
+import { DotGrid } from './reactbits/DotGrid/dotgrid';
+import { setTheme } from './theme';
+import type { FileCategory } from './filetypes';
+
+hydrateIcons();
 
 const api = window.drasil;
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T =>
@@ -177,7 +189,7 @@ function goForward(): void {
 
 function openLocation(path: string): void {
     remember();
-    hint.hidden = true;
+    setIdle(false);
     view.select(tree.setRoot(path));
     view.fit();
     focusMain();
@@ -260,6 +272,7 @@ function renderActivity(): void {
 
 function button(label: string, onClick: () => void): HTMLButtonElement {
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = label;
     b.addEventListener('click', onClick);
     return b;
@@ -311,7 +324,7 @@ function renderCrumbs(): void {
         if (i) {
             const sep = document.createElement('span');
             sep.className = 'sep';
-            sep.textContent = '›';
+            sep.append(icon('chevronRight', 12));
             sep.setAttribute('aria-hidden', 'true');
             out.push(sep);
         }
@@ -323,7 +336,19 @@ function renderCrumbs(): void {
 interface InspectorContent {
     title: string;
     rows: [string, string][];
-    actions: [string, () => void][];
+    actions: [string, () => void, IconName][];
+}
+
+// The node's shape, as drawn on the tree.
+function glyphFor(t: TreeNode, size = 16): SVGSVGElement {
+    const { node } = t;
+    if (node.kind === 'directory') {
+        const state: FolderGlyph =
+            node.state === 'scanned' && !t.expanded ? 'closed' : node.state;
+        return folderSvg(state, size);
+    }
+    if (node.state !== 'scanned') return folderSvg(node.state, size);
+    return categorySvg(fileCategory(node.name), size);
 }
 
 function inspectorContent(t: TreeNode): InspectorContent {
@@ -345,21 +370,24 @@ function inspectorContent(t: TreeNode): InspectorContent {
     if (node.hidden) rows.push(['Hidden', 'Yes']);
     rows.push(['Problem', node.error ?? '']);
 
-    const actions: [string, () => void][] = [];
-    if (node.kind !== 'directory') actions.push(['Open', () => openItem(t)]);
-    else if (t !== tree.root) actions.push(['Show as root', () => focusOn(t)]);
+    const actions: [string, () => void, IconName][] = [];
+    if (node.kind !== 'directory')
+        actions.push(['Open', () => openItem(t), 'open']);
+    else if (t !== tree.root)
+        actions.push(['Show as root', () => focusOn(t), 'root']);
     actions.push(
         [
             `Show in ${FILE_MANAGER}`,
             () => void runAction(api.reveal(node.path)),
+            'reveal',
         ],
-        ['Center in tree', () => view.centerOn(t)],
-        ['Copy path', () => ops.copyPath([t])]
+        ['Center in tree', () => view.centerOn(t), 'locate'],
+        ['Copy path', () => ops.copyPath([t]), 'copy']
     );
     if (t !== tree.root)
         actions.push(
-            ['Rename…', () => void ops.rename(t)],
-            ['Move to Trash', () => void ops.trash([t])]
+            ['Rename…', () => void ops.rename(t), 'rename'],
+            ['Move to Trash', () => void ops.trash([t]), 'trash']
         );
     return { title: node.name, rows: rows.filter(([, v]) => v), actions };
 }
@@ -390,6 +418,8 @@ function renderInspector(): void {
     const shape = JSON.stringify([
         t.node.path,
         content.title,
+        t.node.state,
+        t.expanded,
         content.rows.map(([k]) => k),
         content.actions.map(([k]) => k),
     ]);
@@ -402,6 +432,9 @@ function renderInspector(): void {
         inspectorShape = shape;
         const title = document.createElement('h2');
         title.textContent = content.title;
+        const head = document.createElement('div');
+        head.className = 'inspector-head';
+        head.append(glyphFor(t), title);
         const dl = document.createElement('dl');
         valueCells = content.rows.map(([k, v]) => {
             const dt = document.createElement('dt');
@@ -413,12 +446,12 @@ function renderInspector(): void {
         });
         const actions = document.createElement('div');
         actions.className = 'actions';
-        for (const [label, run] of content.actions)
-            actions.append(button(label, run));
+        for (const [label, run, name] of content.actions)
+            actions.append(iconButton(name, label, run));
         messageEl = document.createElement('p');
         messageEl.className = 'message';
         messageEl.setAttribute('role', 'status');
-        inspector.replaceChildren(title, dl, actions, messageEl);
+        inspector.replaceChildren(head, dl, actions, messageEl);
     }
     messageEl!.textContent = message;
 }
@@ -539,11 +572,14 @@ function applySettings(next: Settings): void {
         !settingsLoaded || settings.showHidden !== next.showHidden;
     settings = next;
     settingsLoaded = true;
+    setTheme(next.theme);
     view.reducedMotion =
         next.motion === 'reduced' ||
         (next.motion === 'system' && systemReducedMotion.matches);
     document.body.dataset.layout = next.layout;
     document.body.dataset.motion = view.reducedMotion ? 'reduced' : 'full';
+    setWelcomeMotion(() => view.reducedMotion);
+    idleEffect?.refresh();
     listButton.setAttribute('aria-pressed', String(next.layout !== 'tree'));
     inspector.hidden = !next.inspector;
     inspectorButton.setAttribute('aria-pressed', String(next.inspector));
@@ -863,6 +899,95 @@ inspectorButton.addEventListener('click', toggleInspector);
 listButton.addEventListener('click', toggleList);
 $('open-settings').addEventListener('click', () => void settingsUI.open());
 $('skip').addEventListener('click', focusMain);
+$('choose-location').addEventListener('click', () => void pickLocation());
+
+// ---- Idle stage (React Bits "Dot Grid"): only while no location is open. It never runs
+// while the tree is displayed.
+
+let idleEffect: DotGrid | null = null;
+function setIdle(on: boolean): void {
+    hint.hidden = !on;
+    if (on) {
+        idleEffect ??= new DotGrid($<HTMLCanvasElement>('idle-effect'), hint, {
+            reducedMotion: () => view.reducedMotion,
+        });
+        idleEffect.play();
+    } else {
+        idleEffect?.destroy();
+        idleEffect = null;
+    }
+}
+setIdle(true);
+
+// ---- Legend: what the shapes on the tree mean (the same glyphs as the canvas and the list).
+
+const legend = $('legend');
+const legendButton = $('toggle-legend');
+function buildLegend(): void {
+    const folders: [FolderGlyph, string][] = [
+        ['unscanned', 'Not scanned'],
+        ['loading', 'Loading'],
+        ['scanned', 'Open'],
+        ['closed', 'Closed, has items'],
+        ['empty', 'Empty'],
+        ['partial', 'Partly scanned'],
+        ['inaccessible', 'No access'],
+        ['unavailable', 'Unavailable'],
+        ['error', 'Error'],
+    ];
+    const list = (
+        title: string,
+        items: [SVGSVGElement, string][]
+    ): HTMLElement => {
+        const box = document.createElement('div');
+        const h = document.createElement('h2');
+        h.textContent = title;
+        const ul = document.createElement('ul');
+        for (const [glyph, label] of items) {
+            const li = document.createElement('li');
+            li.append(glyph, label);
+            ul.append(li);
+        }
+        box.append(h, ul);
+        return box;
+    };
+    const cats = Object.keys(CATEGORY_NAME) as FileCategory[];
+    legend.replaceChildren(
+        list(
+            'Folders',
+            folders.map(([s, l]) => [folderSvg(s), l])
+        ),
+        list(
+            'Files',
+            cats.map((c) => {
+                const n = CATEGORY_NAME[c];
+                return [
+                    categorySvg(c),
+                    c === 'other'
+                        ? 'Other files'
+                        : n.charAt(0).toUpperCase() + n.slice(1) + 's',
+                ];
+            })
+        )
+    );
+}
+function toggleLegend(show = legend.hidden): void {
+    if (show && !legend.childElementCount) buildLegend();
+    legend.hidden = !show;
+    legendButton.setAttribute('aria-expanded', String(show));
+}
+legendButton.addEventListener('click', () => toggleLegend());
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !legend.hidden) {
+        toggleLegend(false);
+        legendButton.focus();
+    }
+});
+document.addEventListener('pointerdown', (e) => {
+    const t = e.target as Node;
+    if (!legend.hidden && !legend.contains(t) && !legendButton.contains(t))
+        toggleLegend(false);
+});
 
 // ---- Changes made by other apps
 

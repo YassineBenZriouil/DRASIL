@@ -3,8 +3,12 @@
 // with huge folders; the focused row is always kept so focus never jumps.
 import type { Tree, TreeNode } from './model';
 import type { TreeView } from './view';
+import { fileCategory } from './filetypes';
+import { categorySvg, folderSvg } from './glyphs';
+import { icon } from './icons';
 
-const ROW = 26;
+// Matches --drasil-row-height in style/drasil-tokens.css.
+const ROW = 28;
 const OVERSCAN = 12;
 const TYPEAHEAD_MS = 600;
 
@@ -158,12 +162,16 @@ export class ListView {
         const twisty = document.createElement('span');
         twisty.className = 'twisty';
         twisty.setAttribute('aria-hidden', 'true');
+        // The same shape as on the canvas (folder state or file category).
+        const glyph = document.createElement('span');
+        glyph.className = 'glyph-slot';
+        glyph.setAttribute('aria-hidden', 'true');
         const name = document.createElement('span');
         name.className = 'name';
         const meta = document.createElement('span');
         meta.className = 'meta';
         meta.setAttribute('aria-hidden', 'true');
-        row.append(twisty, name, meta);
+        row.append(twisty, glyph, name, meta);
         return row;
     }
 
@@ -191,10 +199,38 @@ export class ListView {
         set('aria-label', this.handlers.label(t));
         set('tabindex', i === this.focusIndex ? '0' : '-1');
         row.classList.toggle('hidden-item', t.node.hidden);
-        const [twisty, name, meta] = row.children;
-        text(twisty!, isDir ? (t.expanded ? '▾' : '▸') : '');
-        text(name!, t.node.name);
-        text(meta!, this.handlers.meta(t));
+        const [twisty, glyph, name, meta] = row.children as unknown as [
+            HTMLElement,
+            HTMLElement,
+            HTMLElement,
+            HTMLElement,
+        ];
+        const twistyKey = isDir ? (t.expanded ? 'open' : 'closed') : '';
+        if (twisty.dataset.key !== twistyKey) {
+            twisty.dataset.key = twistyKey;
+            twisty.replaceChildren(
+                ...(isDir
+                    ? [icon(t.expanded ? 'chevronDown' : 'chevronRight', 14)]
+                    : [])
+            );
+        }
+        const folderState =
+            t.node.state === 'scanned' && !t.expanded ? 'closed' : t.node.state;
+        const glyphKey = isDir
+            ? `d:${folderState}`
+            : t.node.state === 'scanned'
+              ? `f:${fileCategory(t.node.name)}`
+              : `d:${t.node.state}`;
+        if (glyph.dataset.key !== glyphKey) {
+            glyph.dataset.key = glyphKey;
+            glyph.replaceChildren(
+                isDir || t.node.state !== 'scanned'
+                    ? folderSvg(isDir ? folderState : t.node.state)
+                    : categorySvg(fileCategory(t.node.name))
+            );
+        }
+        text(name, t.node.name);
+        text(meta, this.handlers.meta(t));
     }
 
     private scrollTo(i: number): void {
@@ -215,7 +251,7 @@ export class ListView {
     }
 
     private rowAt(e: Event): TreeNode | null {
-        const row = (e.target as HTMLElement).closest<HTMLElement>(
+        const row = (e.target as Element).closest<HTMLElement>(
             '[role="treeitem"]'
         );
         return row ? (this.rows[Number(row.dataset.index)] ?? null) : null;
@@ -225,7 +261,7 @@ export class ListView {
         const t = this.rowAt(e);
         if (!t) return;
         const i = this.index.get(t)!;
-        if ((e.target as HTMLElement).classList.contains('twisty')) {
+        if ((e.target as Element).closest('.twisty')) {
             this.tree.toggle(t);
             this.focusRow(i, false);
         } else if (e.ctrlKey || e.metaKey) {

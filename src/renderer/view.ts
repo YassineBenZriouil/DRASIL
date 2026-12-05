@@ -1,48 +1,53 @@
-import {
-    CATEGORY_COLOR as DEFAULT_CATEGORY_COLOR,
-    fileCategory,
-    type FileCategory,
-} from './filetypes';
+import { fileCategory, type FileCategory } from './filetypes';
+import { CATEGORY_GLYPH, traceLeaf } from './glyphs';
 import { layout } from './layout';
 import { isInside } from '../shared/paths';
 import type { Tree, TreeNode } from './model';
+import { onThemeChange, token } from './theme';
 
-// Canvas colors come from the theme tokens in style.css, so both themes share one definition.
+// Canvas colours come from the --drasil-* tokens (style/drasil-tokens.css), re-read whenever the
+// theme changes, so the tree and the interface always share one definition.
 const COLORS = {
-    edge: '',
+    stage: '',
+    branch: '',
     cluster: '',
     folder: '',
     dim: '',
-    warn: '',
-    bad: '',
+    attention: '',
+    error: '',
     label: '',
     muted: '',
     select: '',
     hover: '',
     match: '',
-    panel: '',
+    top: '',
+    tagBg: '',
+    tagBorder: '',
 };
-const CATEGORY_COLOR = { ...DEFAULT_CATEGORY_COLOR };
+const CATEGORY_INK = {} as Record<FileCategory, string>;
+let FONT_FAMILY = 'system-ui, sans-serif';
 
 function loadPalette(): void {
-    const css = getComputedStyle(document.documentElement);
-    const v = (name: string): string => css.getPropertyValue(name).trim();
     Object.assign(COLORS, {
-        edge: v('--edge'),
-        cluster: v('--cluster'),
-        folder: v('--accent'),
-        dim: v('--dim'),
-        warn: v('--warn'),
-        bad: v('--bad'),
-        label: v('--text'),
-        muted: v('--muted'),
-        select: v('--select'),
-        hover: v('--hover'),
-        match: v('--match'),
-        panel: v('--panel'),
+        stage: token('--drasil-stage-bg'),
+        branch: token('--drasil-branch'),
+        cluster: token('--drasil-cluster'),
+        folder: token('--drasil-folder'),
+        dim: token('--drasil-folder-dim'),
+        attention: token('--drasil-attention'),
+        error: token('--drasil-error'),
+        label: token('--drasil-label'),
+        muted: token('--drasil-label-muted'),
+        select: token('--drasil-select'),
+        hover: token('--drasil-hover'),
+        match: token('--drasil-match'),
+        top: token('--drasil-top'),
+        tagBg: token('--drasil-tag-bg'),
+        tagBorder: token('--drasil-tag-border'),
     });
-    for (const cat of Object.keys(CATEGORY_COLOR) as FileCategory[])
-        CATEGORY_COLOR[cat] = v(`--cat-${cat}`) || DEFAULT_CATEGORY_COLOR[cat];
+    for (const cat of Object.keys(CATEGORY_GLYPH) as FileCategory[])
+        CATEGORY_INK[cat] = token(CATEGORY_GLYPH[cat].token);
+    FONT_FAMILY = token('--ybz-font-family-ui') || FONT_FAMILY;
 }
 
 const TAU = Math.PI * 2;
@@ -54,6 +59,8 @@ const FILE_R = 4;
 const MIN_PX = 1.5;
 const MAX_FOLDER_PX = 9;
 const MAX_FILE_PX = 6;
+// Below this many screen pixels a leaf is drawn as a plain dot instead of its category shape.
+const LEAF_SHAPE_PX = 2.5;
 // Level of detail, in screen pixels between neighbouring siblings:
 // below CLUSTER_PX a folder's children are drawn as one band; below LABEL_PX names are hidden.
 const CLUSTER_PX = 3;
@@ -133,6 +140,7 @@ export class TreeView {
     private fps = 0;
     private frameCost = 0;
     private cam: { scale: number; ox: number; oy: number } | null = null;
+    private labelStrong = false;
 
     constructor(
         private canvas: HTMLCanvasElement,
@@ -141,13 +149,10 @@ export class TreeView {
     ) {
         this.ctx = canvas.getContext('2d')!;
         loadPalette();
-        matchMedia('(prefers-color-scheme: dark)').addEventListener(
-            'change',
-            () => {
-                loadPalette();
-                this.invalidate();
-            }
-        );
+        onThemeChange(() => {
+            loadPalette();
+            this.invalidate();
+        });
         new ResizeObserver(() => this.resize()).observe(canvas);
         this.watchPixelRatio();
         this.bindInput();
@@ -521,7 +526,7 @@ export class TreeView {
 
         // Branches: curves that leave the parent outward, then bend towards the child.
         // Main branches are a little bolder and brighter than the fine outer ones.
-        ctx.strokeStyle = COLORS.edge;
+        ctx.strokeStyle = COLORS.branch;
         const rootDepth = this.tree.root.depth;
         const bucketOf = (t: TreeNode): number =>
             Math.min(t.depth - rootDepth, 3) - 1;
@@ -559,25 +564,20 @@ export class TreeView {
         ctx.globalAlpha = 1;
         ctx.setLineDash([]);
 
-        // A soft glow under the root marks the heart of the tree. Only one node glows,
-        // so it costs nothing at any size.
+        // A thin outer ring marks the heart of the tree (flat: no glow, no shadow).
         const root = this.tree.root;
         if (this.drawn.includes(root)) {
-            ctx.save();
-            ctx.shadowColor = COLORS.folder;
-            ctx.shadowBlur = 24 * dpr;
-            ctx.globalAlpha = 0.35;
-            ctx.fillStyle = COLORS.folder;
+            ctx.strokeStyle = COLORS.folder;
+            ctx.lineWidth = 1 * px;
             ctx.beginPath();
-            ctx.arc(root.x, root.y, 12 * px, 0, TAU);
-            ctx.fill();
-            ctx.restore();
+            ctx.arc(root.x, root.y, this.nodePx(root) * px + 5 * px, 0, TAU);
+            ctx.stroke();
         }
 
         // Crowded folders: one band along their children's ring, until you zoom in.
         for (const t of this.clusters) {
             const mid = (t.radius + t.childRadius) / 2;
-            ctx.strokeStyle = COLORS.edge;
+            ctx.strokeStyle = COLORS.branch;
             ctx.lineWidth = 1.2 * px;
             ctx.beginPath();
             ctx.moveTo(t.x, t.y);
@@ -602,9 +602,11 @@ export class TreeView {
 
         // Labels in screen space at a fixed size. They are hidden, never shrunk, when there's no room.
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.font = `${FONT_PX}px system-ui, sans-serif`;
+        ctx.font = `${FONT_PX}px ${FONT_FAMILY}`;
         ctx.textBaseline = 'middle';
+        this.labelStrong = false;
         for (const t of this.drawn) this.drawLabel(t);
+        ctx.font = `${FONT_PX}px ${FONT_FAMILY}`;
         for (const t of this.clusters) this.drawClusterLabel(t);
         ctx.globalAlpha = 1;
         if (this.itemDrag) this.drawDragLabel(this.itemDrag);
@@ -621,20 +623,20 @@ export class TreeView {
         else text = `${what} — drop on a folder`;
         const hint = d.copy ? '' : ` (hold ${COPY_KEY} to copy)`;
         const full = d.problem ? text : text + hint;
-        ctx.font = `${FONT_PX}px system-ui, sans-serif`;
+        ctx.font = `${FONT_PX}px ${FONT_FAMILY}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         const w = ctx.measureText(full).width + 16;
         const x = Math.min(d.x + 16, this.width - w - 4);
         const y = d.y + 20;
-        ctx.fillStyle = COLORS.panel;
-        ctx.strokeStyle = d.problem ? COLORS.warn : COLORS.folder;
+        ctx.fillStyle = COLORS.tagBg;
+        ctx.strokeStyle = d.problem ? COLORS.error : COLORS.tagBorder;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(x, y - 12, w, 24, 4);
+        ctx.roundRect(x, y - 12, w, 24, 6);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = d.problem ? COLORS.warn : COLORS.label;
+        ctx.fillStyle = COLORS.label;
         ctx.fillText(full, x + 8, y);
     }
 
@@ -662,11 +664,23 @@ export class TreeView {
         const [sx, sy] = this.toScreen(t);
         ctx.globalAlpha = t.node.hidden ? 0.55 : 1;
         ctx.fillStyle = COLORS.label;
+        // Search matches, highlights and the selection are set in semibold, so they stand out
+        // by weight as well as by their ring.
+        const strong = this.marks.has(t.node.path) || this.selection.has(t);
+        if (strong !== this.labelStrong) {
+            this.labelStrong = strong;
+            ctx.font = `${strong ? 600 : 400} ${FONT_PX}px ${FONT_FAMILY}`;
+        }
         ctx.save();
         ctx.translate(sx, sy);
         if (isRoot) {
             // The root shows its full path, so it's always clear where the tree starts.
+            // On a plate of the stage colour, so branches never run through it.
             ctx.textAlign = 'center';
+            const w = ctx.measureText(t.node.path).width + 12;
+            ctx.fillStyle = COLORS.stage;
+            ctx.fillRect(-w / 2, r + 3, w, 18);
+            ctx.fillStyle = COLORS.label;
             ctx.fillText(t.node.path, 0, r + 12);
         } else {
             // Read along the branch, flipped on the left so text is never upside down.
@@ -713,34 +727,40 @@ export class TreeView {
 
         const mark = this.marks.get(t.node.path);
         if (mark) {
-            // A soft filled halo, so it reads differently from the selection ring.
-            ctx.globalAlpha = 0.35;
-            ctx.fillStyle = mark === 'match' ? COLORS.match : COLORS.warn;
-            ctx.beginPath();
-            ctx.arc(t.x, t.y, r + 7 * px, 0, TAU);
-            ctx.fill();
+            // Search match: two thin rings. Highlight (largest / oldest): one dashed ring.
+            // Both differ from the selection's single solid ring by shape, not by colour.
             ctx.globalAlpha = 1;
+            ctx.lineWidth = 1.25 * px;
+            if (mark === 'match') {
+                ctx.strokeStyle = COLORS.match;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, r + 7 * px, 0, TAU);
+                ctx.moveTo(t.x + r + 10 * px, t.y);
+                ctx.arc(t.x, t.y, r + 10 * px, 0, TAU);
+                ctx.stroke();
+            } else {
+                ctx.strokeStyle = COLORS.top;
+                ctx.setLineDash([3 * px, 2.5 * px]);
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, r + 7 * px, 0, TAU);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
         }
         const selected = this.selection.has(t);
         if (selected || t === this.hover) {
             ctx.globalAlpha = 1;
             ctx.strokeStyle = selected ? COLORS.select : COLORS.hover;
-            ctx.lineWidth = (t === this.selected ? 2 : 1.5) * px;
-            // The main selection gets a faint glow so it's easy to find again.
-            if (t === this.selected) {
-                ctx.shadowColor = COLORS.select;
-                ctx.shadowBlur = 8 * devicePixelRatio;
-            }
+            ctx.lineWidth = (t === this.selected ? 2 : selected ? 1.5 : 1) * px;
             ctx.beginPath();
             ctx.arc(t.x, t.y, r + 4 * px, 0, TAU);
             ctx.stroke();
-            ctx.shadowBlur = 0;
         }
         if (t === this.itemDrag?.target) {
             ctx.globalAlpha = 1;
             ctx.strokeStyle = this.itemDrag.problem
-                ? COLORS.warn
-                : COLORS.folder;
+                ? COLORS.error
+                : COLORS.select;
             ctx.lineWidth = 2.5 * px;
             ctx.setLineDash([3 * px, 3 * px]);
             ctx.beginPath();
@@ -751,24 +771,43 @@ export class TreeView {
         ctx.globalAlpha = 1;
     }
 
-    // Files are leaves pointing away from the center. Unreadable files are outlined in amber.
+    // Files are leaves. Each category has its own shape and ink (glyphs.ts), so the kind of
+    // file never depends on colour. Unreadable files are a dashed outline.
     private drawLeaf(t: TreeNode, r: number, px: number): void {
         const { ctx } = this;
-        ctx.beginPath();
-        ctx.ellipse(t.x, t.y, r * 1.6, r * 0.8, t.angle, 0, TAU);
         if (t.node.state !== 'scanned') {
-            ctx.strokeStyle = COLORS.warn;
+            ctx.beginPath();
+            ctx.ellipse(t.x, t.y, r * 1.5, r * 0.75, t.angle, 0, TAU);
+            ctx.strokeStyle = COLORS.attention;
             ctx.setLineDash([2 * px, 2 * px]);
             ctx.stroke();
             ctx.setLineDash([]);
-        } else {
-            ctx.fillStyle = CATEGORY_COLOR[fileCategory(t.node.name)];
+            return;
+        }
+        const cat = fileCategory(t.node.name);
+        const g = CATEGORY_GLYPH[cat];
+        const ink = CATEGORY_INK[cat];
+        // Level of detail: below LEAF_SHAPE_PX a shape can't be read, so draw a plain dot
+        // (cheaper, too). The list view and inspector still name the category.
+        if (r / px < LEAF_SHAPE_PX) {
+            ctx.fillStyle = ink;
+            ctx.fillRect(t.x - r, t.y - r, 2 * r, 2 * r);
+            return;
+        }
+        ctx.beginPath();
+        traceLeaf(ctx, g.shape, t.x, t.y, r, t.angle);
+        if (g.filled) {
+            ctx.fillStyle = ink;
             ctx.fill();
+        } else {
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = Math.max(1.25 * px, r * 0.3);
+            ctx.stroke();
         }
     }
 
     // Folder shapes, so state never depends on color alone:
-    //   dashed ring = not scanned, spinning arc = loading, filled = opened,
+    //   dashed ring = not scanned, turning arc = loading, filled = opened,
     //   filled + outer ring = closed with contents, plain ring = empty,
     //   half filled = partially scanned, ring with X = no access / unavailable, triangle = error.
     private drawFolder(t: TreeNode, r: number, px: number, time: number): void {
@@ -829,30 +868,30 @@ export class TreeView {
                 ctx.stroke();
                 break;
             case 'partial':
-                ctx.strokeStyle = COLORS.warn;
+                ctx.strokeStyle = COLORS.attention;
                 circle();
                 ctx.stroke();
-                ctx.fillStyle = COLORS.warn;
+                ctx.fillStyle = COLORS.attention;
                 ctx.beginPath();
                 ctx.arc(x, y, r, Math.PI / 2, (3 * Math.PI) / 2);
                 ctx.fill();
                 break;
             case 'inaccessible':
-                ctx.strokeStyle = COLORS.warn;
+                ctx.strokeStyle = COLORS.attention;
                 circle();
                 ctx.stroke();
-                cross(COLORS.warn);
+                cross(COLORS.attention);
                 break;
             case 'unavailable':
-                ctx.strokeStyle = COLORS.warn;
+                ctx.strokeStyle = COLORS.attention;
                 ctx.setLineDash([2.5 * px, 2.5 * px]);
                 circle();
                 ctx.stroke();
                 ctx.setLineDash([]);
-                cross(COLORS.warn);
+                cross(COLORS.attention);
                 break;
             case 'error':
-                ctx.strokeStyle = COLORS.bad;
+                ctx.strokeStyle = COLORS.error;
                 ctx.beginPath();
                 ctx.moveTo(x, y - r);
                 ctx.lineTo(x + r, y + r * 0.8);
@@ -878,7 +917,7 @@ export class TreeView {
         ctx.font = '12px ui-monospace, monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillStyle = COLORS.tagBg;
         ctx.fillRect(8, 8, 470, 40);
         ctx.fillStyle = COLORS.label;
         lines.forEach((l, i) => ctx.fillText(l, 14, 12 + i * 16));

@@ -58,18 +58,42 @@ function present(o: DialogOptions): Promise<DialogResult | null> {
 
         let input: HTMLInputElement | null = null;
         const error = document.createElement('p');
-        error.className = 'message';
+        error.className = 'field-error';
+        error.id = 'dialog-error';
         error.setAttribute('role', 'alert');
+        // Invalid input: red border, a shake and words (never the colour alone).
+        const showError = (problem: string | null, shake = false): void => {
+            error.textContent = problem ?? '';
+            if (!input) return;
+            if (problem) {
+                input.setAttribute('aria-invalid', 'true');
+                input.setAttribute('aria-describedby', error.id);
+                if (shake) {
+                    input.style.animation = 'none';
+                    void input.offsetWidth;
+                    input.style.animation = '';
+                }
+            } else {
+                input.removeAttribute('aria-invalid');
+                input.removeAttribute('aria-describedby');
+            }
+        };
         if (o.input) {
             input = document.createElement('input');
             input.type = 'text';
             input.value = o.input.value;
             input.spellcheck = false;
             input.setAttribute('aria-label', o.title);
-            const check = (): void => {
-                error.textContent = o.input!.validate?.(input!.value) ?? '';
-            };
+            const check = (): void =>
+                showError(o.input!.validate?.(input!.value) ?? null);
             input.addEventListener('input', check);
+            // Enter submits with the primary action (Cancel comes first in the row, so the
+            // browser's implicit submit would pick it).
+            input.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter' || e.isComposing) return;
+                e.preventDefault();
+                form.requestSubmit(preferred ?? undefined);
+            });
             form.append(input, error);
         }
 
@@ -78,18 +102,34 @@ function present(o: DialogOptions): Promise<DialogResult | null> {
             const label = document.createElement('label');
             checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
-            label.append(checkbox, ' ', o.checkbox);
+            label.className = 'check';
+            label.append(checkbox, o.checkbox);
             form.append(label);
         }
 
         const row = document.createElement('div');
         row.className = 'buttons';
-        for (const b of o.buttons) {
+        // YBZ order: Cancel first, the one primary (or the danger action) last on the right.
+        // In a destructive confirm the safe choice is a ghost button that still gets focus.
+        const hasDanger = o.buttons.some((b) => b.kind === 'danger');
+        const isCancelValue = (v: string): boolean =>
+            v === 'cancel' || v === o.cancelValue;
+        const rank = (b: DialogButton): number =>
+            b.kind === 'danger' || (b.kind === 'primary' && !hasDanger)
+                ? 2
+                : isCancelValue(b.value)
+                  ? 0
+                  : 1;
+        let preferred: HTMLButtonElement | null = null;
+        for (const b of [...o.buttons].sort((a, c) => rank(a) - rank(c))) {
             const button = document.createElement('button');
             button.type = 'submit';
             button.value = b.value;
             button.textContent = b.label;
-            if (b.kind) button.className = b.kind;
+            if (b.kind === 'danger') button.className = 'danger';
+            else if (b.kind === 'primary' && !hasDanger)
+                button.className = 'primary';
+            if (b.kind === 'primary') preferred = button;
             row.append(button);
         }
         form.append(row);
@@ -124,7 +164,7 @@ function present(o: DialogOptions): Promise<DialogResult | null> {
             if (input && !isCancel) {
                 const problem = o.input!.validate?.(input.value) ?? null;
                 if (problem) {
-                    error.textContent = problem;
+                    showError(problem, true);
                     input.focus();
                     return;
                 }
@@ -143,10 +183,7 @@ function present(o: DialogOptions): Promise<DialogResult | null> {
             input.focus();
             input.setSelectionRange(0, o.input!.select ?? input.value.length);
         } else {
-            (
-                row.querySelector<HTMLButtonElement>('.primary') ??
-                row.querySelector('button')
-            )?.focus();
+            (preferred ?? row.querySelector('button'))?.focus();
         }
     });
 }
