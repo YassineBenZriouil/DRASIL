@@ -15,7 +15,15 @@ export function isMenuEntries(v: unknown): v is MenuEntry[] {
                 e &&
                 typeof e === 'object' &&
                 (e.separator === true ||
-                    (typeof e.id === 'string' && typeof e.label === 'string'))
+                    (typeof e.id === 'string' &&
+                        e.id.length <= 256 &&
+                        typeof e.label === 'string' &&
+                        e.label.length <= 512 &&
+                        (e.enabled === undefined ||
+                            typeof e.enabled === 'boolean') &&
+                        (e.accelerator === undefined ||
+                            (typeof e.accelerator === 'string' &&
+                                e.accelerator.length <= 128))))
         )
     );
 }

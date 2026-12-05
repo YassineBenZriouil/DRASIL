@@ -29,13 +29,19 @@ function guard(s: Session): void {
     const dev = process.env['ELECTRON_RENDERER_URL'];
     const devHost = dev ? new URL(dev).host : null;
     s.webRequest.onBeforeRequest((details, callback) => {
-        const url = new URL(details.url);
+        let url: URL | null = null;
+        try {
+            url = new URL(details.url);
+        } catch {
+            // An address that can't be read is never allowed.
+        }
         const allowed =
-            LOCAL_PROTOCOLS.includes(url.protocol) ||
-            (devHost !== null && url.host === devHost) ||
-            (updateAccess &&
-                url.protocol === 'https:' &&
-                UPDATE_HOSTS.includes(url.hostname));
+            url !== null &&
+            (LOCAL_PROTOCOLS.includes(url.protocol) ||
+                (devHost !== null && url.host === devHost) ||
+                (updateAccess &&
+                    url.protocol === 'https:' &&
+                    UPDATE_HOSTS.includes(url.hostname)));
         if (!allowed)
             log('Blocked a network request (this is a bug)', details.url);
         callback({ cancel: !allowed });

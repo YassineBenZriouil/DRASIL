@@ -1,9 +1,17 @@
-import { clipboard, ipcMain, shell } from 'electron';
+import {
+    app,
+    clipboard,
+    ipcMain,
+    shell,
+    type IpcMainEvent,
+    type IpcMainInvokeEvent,
+    type WebContents,
+} from 'electron';
 import { lstat } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
-import { cancel, list } from './fs/engine';
+import { isAbsolute, resolve } from 'node:path';
+import { cancel, forgetListings, list } from './fs/engine';
 import { getLocations } from './fs/locations';
-import { cancelSearch, startSearch } from './fs/search';
+import { cancelSearch, forgetSearch, startSearch } from './fs/search';
 import { cacheInfo, clearCache, startSizes, watchSizes } from './fs/sizes';
 import {
     appInfo,
@@ -15,14 +23,27 @@ import {
 import { log } from './log';
 import { checkForUpdates } from './updates';
 import { loadSettings, updateSettings } from './settings';
-import { setWatched } from './watch';
+import { forgetWatched, setWatched } from './watch';
 import { isMenuEntries, popupMenu } from './menu';
 import { deleteItems, makeFolder, renameItem, trashItems } from './ops/simple';
-import { cancelTransfer, resolveConflict, transfer } from './ops/transfer';
+import {
+    cancelTransfer,
+    forgetTransfers,
+    hasTransfer,
+    resolveConflict,
+    transfer,
+} from './ops/transfer';
 
 const isId = (v: unknown): v is number => Number.isSafeInteger(v);
+// Absolute, no NUL bytes, and a sane length. Paths are normalised with `clean` before use, so
+// "/a/.." can't slip past checks like "is this a drive root?".
+const MAX_PATH = 32_767;
 const isPath = (v: unknown): v is string =>
-    typeof v === 'string' && isAbsolute(v);
+    typeof v === 'string' &&
+    v.length <= MAX_PATH &&
+    !v.includes('\0') &&
+    isAbsolute(v);
+const clean = (p: string): string => resolve(p);
 const MAX_WATCH = 10_000;
 const isPathList = (v: unknown): v is string[] =>
     Array.isArray(v) &&
@@ -41,32 +62,88 @@ async function withExisting(
     action: (path: string) => Promise<string> | void
 ): Promise<string> {
     if (!isPath(path)) return 'Invalid path';
+    const p = clean(path);
     try {
-        await lstat(path);
+        await lstat(p);
     } catch {
         return 'This item no longer exists';
     }
-    return (await action(path)) ?? '';
+    return (await action(p)) ?? '';
+}
+
+// Only the app's own page may use the API: the top frame, loaded from the app's files (or the
+// local dev server while developing). Navigation is already blocked; this is a second lock.
+const devUrl = process.env['ELECTRON_RENDERER_URL'];
+const devOrigin = devUrl ? new URL(devUrl).origin : null;
+function trusted(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+    const frame = event.senderFrame;
+    if (!frame || frame !== event.sender.mainFrame) return false;
+    try {
+        const url = new URL(frame.url);
+        return (
+            url.protocol === 'file:' ||
+            (devOrigin !== null && url.origin === devOrigin)
+        );
+    } catch {
+        return false;
+    }
+}
+
+type Args = unknown[];
+function handle(
+    channel: string,
+    fn: (event: IpcMainInvokeEvent, ...args: Args) => unknown
+): void {
+    ipcMain.handle(channel, (event, ...args: Args) => {
+        if (!trusted(event)) throw new Error('Request refused');
+        return fn(event, ...args);
+    });
+}
+function on(
+    channel: string,
+    fn: (event: IpcMainEvent, ...args: Args) => void
+): void {
+    ipcMain.on(channel, (event, ...args: Args) => {
+        if (trusted(event)) fn(event, ...args);
+    });
+}
+
+// A page that reloads (or a window that closes) starts with fresh request ids, so anything still
+// running for the old page is cancelled and its late replies are dropped instead of being mistaken
+// for the new page's.
+function forgetPage(wc: WebContents): void {
+    forgetListings(wc);
+    forgetSearch(wc);
+    forgetTransfers(wc);
+    forgetWatched(wc);
 }
 
 export function registerIpc(): void {
-    ipcMain.handle('fs:locations', () => getLocations());
-
-    ipcMain.handle('fs:list', (event, path: unknown, id: unknown) => {
-        if (!isPath(path) || !isId(id)) throw new Error('Invalid list request');
-        list(path, event.sender, id);
+    app.on('web-contents-created', (_, wc) => {
+        wc.on('did-start-navigation', (details) => {
+            if (details.isMainFrame && !details.isSameDocument) forgetPage(wc);
+        });
+        wc.once('destroyed', () => forgetPage(wc));
     });
 
-    ipcMain.on('fs:cancel', (event, id: unknown) => {
+    handle('fs:locations', () => getLocations());
+
+    handle('fs:list', (event, path: unknown, id: unknown) => {
+        if (!isPath(path) || !isId(id)) throw new Error('Invalid list request');
+        list(clean(path), event.sender, id);
+    });
+
+    on('fs:cancel', (event, id: unknown) => {
         if (isId(id)) cancel(event.sender, id);
     });
 
-    ipcMain.handle('size:start', (event, root: unknown) => {
+    handle('size:start', (event, root: unknown) => {
         if (!isPath(root)) throw new Error('Invalid size request');
-        startSizes(root, event.sender);
+        startSizes(clean(root), event.sender);
     });
 
-    ipcMain.on('size:watch', (event, paths: unknown) => {
+    // Watched paths are only compared with what the page already has, so they're passed unchanged.
+    on('size:watch', (event, paths: unknown) => {
         if (
             Array.isArray(paths) &&
             paths.length <= MAX_WATCH &&
@@ -75,33 +152,35 @@ export function registerIpc(): void {
             watchSizes(paths, event.sender);
     });
 
-    ipcMain.handle('shell:open', (_, path: unknown) =>
+    handle('shell:open', (_, path: unknown) =>
         withExisting(path, (p) => shell.openPath(p))
     );
 
-    ipcMain.handle('shell:reveal', (_, path: unknown) =>
+    handle('shell:reveal', (_, path: unknown) =>
         withExisting(path, (p) => shell.showItemInFolder(p))
     );
 
-    ipcMain.handle('op:mkdir', (_, parent: unknown, name: unknown) =>
-        isPath(parent) && isName(name) ? makeFolder(parent, name) : invalid
+    handle('op:mkdir', (_, parent: unknown, name: unknown) =>
+        isPath(parent) && isName(name)
+            ? makeFolder(clean(parent), name)
+            : invalid
     );
 
-    ipcMain.handle('op:rename', (_, path: unknown, name: unknown) =>
-        isPath(path) && isName(name) ? renameItem(path, name) : invalid
+    handle('op:rename', (_, path: unknown, name: unknown) =>
+        isPath(path) && isName(name) ? renameItem(clean(path), name) : invalid
     );
 
-    ipcMain.handle('op:trash', (_, paths: unknown) => {
+    handle('op:trash', (_, paths: unknown) => {
         if (!isPathList(paths)) throw new Error('Invalid request');
-        return trashItems(paths);
+        return trashItems(paths.map(clean));
     });
 
-    ipcMain.handle('op:delete', (_, paths: unknown) => {
+    handle('op:delete', (_, paths: unknown) => {
         if (!isPathList(paths)) throw new Error('Invalid request');
-        return deleteItems(paths);
+        return deleteItems(paths.map(clean));
     });
 
-    ipcMain.handle(
+    handle(
         'op:transfer',
         (
             event,
@@ -118,34 +197,34 @@ export function registerIpc(): void {
                 !isPath(dest)
             )
                 throw new Error('Invalid request');
+            // A second job with the same id would take over the first one's conflict answers.
+            if (hasTransfer(event.sender, id))
+                throw new Error('This operation is already running');
             void transfer(
                 event.sender,
                 id,
                 mode as 'move' | 'copy',
-                sources,
-                dest
+                sources.map(clean),
+                clean(dest)
             );
         }
     );
 
-    ipcMain.on(
-        'op:resolve',
-        (event, id: unknown, choice: unknown, all: unknown) => {
-            if (isId(id) && typeof choice === 'string' && CHOICES.has(choice))
-                resolveConflict(
-                    event.sender,
-                    id,
-                    choice as Parameters<typeof resolveConflict>[2],
-                    all === true
-                );
-        }
-    );
+    on('op:resolve', (event, id: unknown, choice: unknown, all: unknown) => {
+        if (isId(id) && typeof choice === 'string' && CHOICES.has(choice))
+            resolveConflict(
+                event.sender,
+                id,
+                choice as Parameters<typeof resolveConflict>[2],
+                all === true
+            );
+    });
 
-    ipcMain.on('op:cancel', (event, id: unknown) => {
+    on('op:cancel', (event, id: unknown) => {
         if (isId(id)) cancelTransfer(event.sender, id);
     });
 
-    ipcMain.handle(
+    handle(
         'search:start',
         (event, id: unknown, root: unknown, query: unknown) => {
             if (
@@ -156,15 +235,15 @@ export function registerIpc(): void {
                 query.length > 255
             )
                 throw new Error('Invalid search');
-            startSearch(event.sender, id, root, query.trim());
+            startSearch(event.sender, id, clean(root), query.trim());
         }
     );
 
-    ipcMain.on('search:cancel', (event, id: unknown) => {
+    on('search:cancel', (event, id: unknown) => {
         if (isId(id)) cancelSearch(event.sender, id);
     });
 
-    ipcMain.on('watch:set', (event, paths: unknown) => {
+    on('watch:set', (event, paths: unknown) => {
         if (
             Array.isArray(paths) &&
             paths.length <= MAX_WATCH &&
@@ -174,41 +253,37 @@ export function registerIpc(): void {
     });
 
     // Errors in the window go to the local log too.
-    ipcMain.on('log:error', (_, message: unknown) => {
+    on('log:error', (_, message: unknown) => {
         if (typeof message === 'string')
             log('Window error', message.slice(0, 4000));
     });
 
-    ipcMain.handle('app:info', () => appInfo());
-    ipcMain.on('app:checkUpdates', () => void checkForUpdates());
-    ipcMain.on('app:openLogs', () => openLogFolder());
-    ipcMain.on('app:link', (_, kind: unknown) => {
+    handle('app:info', () => appInfo());
+    on('app:checkUpdates', () => void checkForUpdates());
+    on('app:openLogs', () => openLogFolder());
+    on('app:link', (_, kind: unknown) => {
         if (LINK_KINDS.includes(kind as LinkKind)) openLink(kind as LinkKind);
     });
 
-    ipcMain.handle('settings:get', () => loadSettings());
+    handle('settings:get', () => loadSettings());
     // The patch is merged and fully re-validated in sanitizeSettings.
-    ipcMain.handle('settings:set', (_, patch: unknown) =>
-        updateSettings(patch)
-    );
-    ipcMain.handle('cache:info', () => cacheInfo());
-    ipcMain.handle('cache:clear', () => clearCache());
+    handle('settings:set', (_, patch: unknown) => updateSettings(patch));
+    handle('cache:info', () => cacheInfo());
+    handle('cache:clear', () => clearCache());
 
-    ipcMain.on('clipboard:write', (_, text: unknown) => {
+    on('clipboard:write', (_, text: unknown) => {
         if (typeof text === 'string' && text.length <= 10_000_000)
             clipboard.writeText(text);
     });
 
-    ipcMain.handle(
-        'menu:popup',
-        (event, entries: unknown, x: unknown, y: unknown) =>
-            isMenuEntries(entries)
-                ? popupMenu(
-                      event.sender,
-                      entries,
-                      Number.isFinite(x) ? Math.round(x as number) : undefined,
-                      Number.isFinite(y) ? Math.round(y as number) : undefined
-                  )
-                : null
+    handle('menu:popup', (event, entries: unknown, x: unknown, y: unknown) =>
+        isMenuEntries(entries)
+            ? popupMenu(
+                  event.sender,
+                  entries,
+                  Number.isFinite(x) ? Math.round(x as number) : undefined,
+                  Number.isFinite(y) ? Math.round(y as number) : undefined
+              )
+            : null
     );
 }

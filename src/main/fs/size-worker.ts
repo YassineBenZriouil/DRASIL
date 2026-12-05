@@ -67,6 +67,7 @@ let excludes = new Set<string>();
 let saved = new Map<string, Acc>();
 let savedAt = 0;
 let cacheFile: string | null = null;
+let lastProgress = '';
 
 function walk(dir: string, depth: number, gen: number): Promise<Acc> {
     const cached = cache.get(dir);
@@ -190,7 +191,12 @@ function flush(): void {
     }
     const post = (e: SizeEvent): void => port.postMessage(e);
     if (sizes.length) post({ type: 'sizes', sizes });
-    post({ type: 'progress', scanned, done });
+    // Only when something moved, so an idle worker doesn't wake the window three times a second.
+    const progress = `${generation}:${scanned}:${done}`;
+    if (progress !== lastProgress) {
+        lastProgress = progress;
+        post({ type: 'progress', scanned, done });
+    }
 }
 
 setInterval(flush, FLUSH_MS);

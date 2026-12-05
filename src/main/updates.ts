@@ -74,7 +74,8 @@ export async function checkForUpdates(quiet = false): Promise<void> {
         debug: () => {},
     };
     try {
-        void updateSettings({ lastUpdateCheck: Date.now() });
+        // A failed save is already logged; the check goes ahead.
+        updateSettings({ lastUpdateCheck: Date.now() }).catch(() => {});
         const result = await autoUpdater.checkForUpdates();
         const next = result?.updateInfo.version;
         if (!result?.isUpdateAvailable || !next) {

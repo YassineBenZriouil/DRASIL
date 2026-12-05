@@ -7,25 +7,31 @@ import type { SearchRequest } from './search-worker';
 import createWorker from './search-worker?nodeWorker';
 
 let worker: Worker | null = null;
-let currentId = 0;
-// One window explores at a time; the one that started the latest search gets the results.
-let owner: WebContents | null = null;
+let nextId = 1;
+// One search runs at a time; the window that started the latest one gets its results. The worker
+// sees its own ids, so a reloaded page reusing an old id can't receive (or restart) an old search.
+let current: { id: number; clientId: number; owner: WebContents } | null = null;
 
 function post(msg: SearchRequest): void {
     if (!worker) {
         const w = createWorker({});
         w.on('message', (event: SearchEvent) => {
-            if (event.type === 'done' && event.id === currentId) currentId = 0;
-            if (owner && !owner.isDestroyed())
-                owner.send('search:event', event);
+            const c = current;
+            // Replies for older searches are stale; the page only shows its latest one.
+            if (!c || event.id !== c.id) return;
+            if (event.type === 'done') current = null;
+            if (!c.owner.isDestroyed())
+                c.owner.send('search:event', { ...event, id: c.clientId });
         });
         w.on('error', (err) => log('Search worker failed:', err));
         w.on('exit', () => {
             worker = null;
+            const c = current;
+            current = null;
             // End the running search honestly instead of leaving it "searching" forever.
-            if (currentId && owner && !owner.isDestroyed())
-                owner.send('search:event', {
-                    id: currentId,
+            if (c && !c.owner.isDestroyed())
+                c.owner.send('search:event', {
+                    id: c.clientId,
                     type: 'done',
                     coverage: {
                         folders: 0,
@@ -48,11 +54,10 @@ export function startSearch(
     root: string,
     query: string
 ): void {
-    owner = sender;
-    currentId = id;
+    current = { id: nextId++, clientId: id, owner: sender };
     post({
         type: 'search',
-        id,
+        id: current.id,
         root,
         query,
         excludes: currentSettings()?.excludes ?? [],
@@ -60,5 +65,14 @@ export function startSearch(
 }
 
 export function cancelSearch(sender: WebContents, id: number): void {
-    if (sender === owner) post({ type: 'cancel', id });
+    // The cancelled search still reports 'done' (marked cancelled), so it stays current until then.
+    if (current && current.owner === sender && current.clientId === id)
+        post({ type: 'cancel', id: current.id });
+}
+
+// The page reloaded or closed: stop its search and drop the rest of its replies.
+export function forgetSearch(owner: WebContents): void {
+    if (!current || current.owner !== owner) return;
+    if (worker) worker.postMessage({ type: 'cancel', id: current.id });
+    current = null;
 }

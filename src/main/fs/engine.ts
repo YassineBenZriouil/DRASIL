@@ -61,6 +61,15 @@ export function list(path: string, owner: WebContents, clientId: number): void {
     post({ type: 'list', id, path });
 }
 
+// The page reloaded or closed: stop its listings and drop their late replies.
+export function forgetListings(owner: WebContents): void {
+    for (const [id, req] of requests) {
+        if (req.owner !== owner) continue;
+        requests.delete(id);
+        if (worker) worker.postMessage({ type: 'cancel', id });
+    }
+}
+
 export function cancel(owner: WebContents, clientId: number): void {
     for (const [id, req] of requests) {
         if (req.owner === owner && req.clientId === clientId)

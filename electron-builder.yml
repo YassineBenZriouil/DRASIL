@@ -16,6 +16,18 @@ asarUnpack:
 
 artifactName: Drasil-${version}-${os}-${arch}.${ext}
 
+# Electron fuses, flipped in the packaged app: it can't be started as a plain Node.js runtime,
+# and NODE_OPTIONS or --inspect flags can't inject code into it. Workers are threads, not
+# processes, so none of this affects them. The app loads only from its asar archive.
+electronFuses:
+    runAsNode: false
+    enableNodeOptionsEnvironmentVariable: false
+    enableNodeCliInspectArguments: false
+    onlyLoadAppFromAsar: true
+    # Flipping fuses breaks the ad-hoc signature, and Apple Silicon refuses to start an app with a
+    # broken one; this re-signs ad hoc for unsigned local builds. Real signing happens afterwards.
+    resetAdHocDarwinSignature: true
+
 # Owner and repo come from "repository" in package.json. Releases start as drafts, so a person
 # checks every file before anything is public.
 publish:

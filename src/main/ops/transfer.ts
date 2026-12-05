@@ -26,12 +26,15 @@ import type {
     OpSummary,
     TransferMode,
 } from '../../shared/fs-types';
+import { log } from '../log';
 import { friendlyError, isSameOrInside, uniqueName } from './common';
 
 const PROGRESS_MS = 100;
 
 class Job {
     cancelled = false;
+    // Set when the page that started the job reloaded or closed: nothing more is sent to it.
+    detached = false;
     // Set when the user ticks "do this for all remaining conflicts".
     applyAll: ConflictChoice | null = null;
     answer: ((r: { choice: ConflictChoice; all: boolean }) => void) | null =
@@ -53,11 +56,12 @@ class Job {
     constructor(
         readonly id: number,
         readonly mode: TransferMode,
-        private owner: WebContents
+        readonly owner: WebContents
     ) {}
 
     send(event: OpEvent): void {
-        if (!this.owner.isDestroyed()) this.owner.send('op:event', event);
+        if (!this.detached && !this.owner.isDestroyed())
+            this.owner.send('op:event', event);
     }
 
     tick(bytes = 0): void {
@@ -144,12 +148,33 @@ export function resolveConflict(
     jobs.get(key(owner, id))?.answer?.({ choice, all });
 }
 
-export function cancelTransfer(owner: WebContents, id: number): void {
-    const job = jobs.get(key(owner, id));
-    if (!job) return;
+function stop(job: Job): void {
     job.cancelled = true;
     // A pending conflict question counts as answered with "cancel".
     job.answer?.({ choice: 'cancel', all: false });
+}
+
+export function cancelTransfer(owner: WebContents, id: number): void {
+    const job = jobs.get(key(owner, id));
+    if (job) stop(job);
+}
+
+export function hasTransfer(owner: WebContents, id: number): boolean {
+    return jobs.has(key(owner, id));
+}
+
+// The page that started these jobs reloaded or closed. The jobs keep running, but nobody is left
+// to answer a conflict question, so every conflict (pending or later) is skipped: nothing is
+// replaced without a yes. They leave the job list so the new page's ids can't collide with them,
+// and their summary goes to the local log.
+export function forgetTransfers(owner: WebContents): void {
+    for (const [k, job] of jobs) {
+        if (job.owner !== owner) continue;
+        jobs.delete(k);
+        job.detached = true;
+        job.applyAll = 'skip';
+        job.answer?.({ choice: 'skip', all: true });
+    }
 }
 
 // Counts items and bytes for the progress total. Doesn't follow links.
@@ -228,6 +253,18 @@ async function copyTree(
     }
 }
 
+// Is `src` inside the existing folder at `target`? Links count as themselves, not their targets.
+async function holds(
+    existing: Stats,
+    target: string,
+    src: string
+): Promise<boolean> {
+    if (!existing.isDirectory()) return false;
+    const real = async (p: string): Promise<string> =>
+        join(await realpath(dirname(p)).catch(() => dirname(p)), basename(p));
+    return isSameOrInside(await real(src), await real(target));
+}
+
 // Put `src` at `target`, asking about conflicts. `top` items count towards the summary.
 async function place(
     job: Job,
@@ -256,6 +293,14 @@ async function place(
         if (choice === 'keepBoth') {
             target = await uniqueName(target, st.isDirectory());
         } else if (choice === 'replace') {
+            // Trashing a folder that holds the incoming item would send the item to the Trash too.
+            if (await holds(existing, target, src)) {
+                job.summary.failed.push({
+                    path: src,
+                    error: 'Can’t replace a folder with an item from inside it, so nothing was replaced',
+                });
+                return;
+            }
             try {
                 await shell.trashItem(target);
                 job.summary.notes.push(
@@ -402,7 +447,12 @@ export async function transfer(
         }
     } finally {
         job.summary.cancelled = job.cancelled;
-        jobs.delete(key(owner, id));
+        if (jobs.get(key(owner, id)) === job) jobs.delete(key(owner, id));
+        if (job.detached)
+            log(
+                'An operation finished after its window closed or reloaded',
+                JSON.stringify(job.summary)
+            );
         job.send({ id, type: 'done', summary: job.summary });
     }
 }

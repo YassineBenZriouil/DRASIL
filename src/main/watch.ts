@@ -27,6 +27,13 @@ export function setWatched(sender: WebContents, paths: string[]): void {
     folders = next;
 }
 
+// The page reloaded or closed; it sends its open folders again once it's ready.
+export function forgetWatched(sender: WebContents): void {
+    if (owner !== sender) return;
+    owner = null;
+    folders = new Map();
+}
+
 async function check(): Promise<void> {
     if (busy || !owner || owner.isDestroyed() || folders.size === 0) return;
     busy = true;

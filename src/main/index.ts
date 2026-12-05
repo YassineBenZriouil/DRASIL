@@ -1,4 +1,11 @@
-import { app, BrowserWindow, dialog, Menu, nativeTheme } from 'electron';
+import {
+    app,
+    BrowserWindow,
+    dialog,
+    Menu,
+    nativeTheme,
+    session,
+} from 'electron';
 import { join } from 'node:path';
 import { registerIpc } from './ipc';
 import { openLink } from './about';
@@ -24,6 +31,7 @@ function createWindow(): void {
             contextIsolation: true,
             sandbox: true,
             nodeIntegration: false,
+            webSecurity: true,
             // The spellchecker downloads dictionaries from the internet; Drasil makes no network calls.
             spellcheck: false,
         },
@@ -133,11 +141,29 @@ function setMenu(): void {
     );
 }
 
+// Every page, including any created later: no embedded web views, no new windows, and no browser
+// permissions (camera, location, notifications, …). Drasil needs none of them.
+function lockDown(): void {
+    app.on('web-contents-created', (_, wc) => {
+        wc.on('will-attach-webview', (event) => event.preventDefault());
+        wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    });
+    const deny = (s: Electron.Session): void => {
+        s.setPermissionRequestHandler((_wc, _permission, callback) =>
+            callback(false)
+        );
+        s.setPermissionCheckHandler(() => false);
+    };
+    deny(session.defaultSession);
+    app.on('session-created', deny);
+}
+
 process.on('uncaughtException', (err) => log('Uncaught error', err));
 process.on('unhandledRejection', (err) => log('Unhandled rejection', err));
 
 app.whenReady().then(async () => {
     blockNetwork();
+    lockDown();
     registerIpc();
     await loadSettings();
     setMenu();
