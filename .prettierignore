@@ -2,3 +2,5 @@ out/
 dist/
 node_modules/
 package-lock.json
+# YBZ Design System tokens, copied verbatim
+src/renderer/style/ybz-tokens.css

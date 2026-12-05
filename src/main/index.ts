@@ -14,6 +14,14 @@ import { blockNetwork } from './network';
 import { checkForUpdates, maybeCheckWeekly } from './updates';
 import { currentSettings, loadSettings } from './settings';
 
+// The app's own theme setting wins; 'system' (or settings not loaded) follows the OS.
+function windowIsDark(): boolean {
+    const theme = currentSettings()?.theme ?? 'system';
+    return theme === 'system'
+        ? nativeTheme.shouldUseDarkColors
+        : theme === 'dark';
+}
+
 function createWindow(): void {
     const win = new BrowserWindow({
         width: 1280,
@@ -21,10 +29,8 @@ function createWindow(): void {
         minWidth: 640,
         minHeight: 480,
         title: 'Drasil',
-        // Matches the page background of the active theme, so there's no flash while loading.
-        backgroundColor: nativeTheme.shouldUseDarkColors
-            ? '#07090d'
-            : '#f6f7f5',
+        // Matches the page background (YBZ --c-bg) of the chosen theme, so there's no flash while loading.
+        backgroundColor: windowIsDark() ? '#000000' : '#f5f5f7',
         show: false,
         webPreferences: {
             preload: join(__dirname, '../preload/index.js'),
