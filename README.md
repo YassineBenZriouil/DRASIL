@@ -8,7 +8,7 @@
 
 A private, offline file manager for Windows, macOS and Linux that shows your folders as an interactive radial tree: folders are branches, files are leaves.
 
-**[ybz-drasil.vercel.app](https://ybz-drasil.vercel.app)**
+**[Website](https://ybz-drasil.vercel.app)**
 
 <p>
   <img alt="Electron 44" src="https://img.shields.io/badge/Electron-44-111111?style=flat-square" />
@@ -268,6 +268,8 @@ Updates never install themselves. Drasil checks only when you ask (or weekly if 
 Next time, Drasil opens where you left off.
 
 <br />
+
+Or get it from the **[website](https://ybz-drasil.vercel.app)**.
 
 ## Getting started
 
